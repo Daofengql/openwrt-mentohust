@@ -34,7 +34,7 @@ jobs:
           aarch64_cortex-a53|aarch64|aarch64--musl--stable-2026.08-1|aarch64-buildroot-linux-musl
           x86_64|x86-64|x86-64--musl--stable-2026.08-1|x86_64-buildroot-linux-musl
           mipsel_24kc|mips32el|mips32el--musl--stable-2026.08-1|mipsel-buildroot-linux-musl
-          arm_cortex-a7_neon-vfpv4|armv7-eabihf|armv7-eabihf--musl--stable-2026.08-1|arm-buildroot-linux-muslgnueabihf
+          arm_cortex-a7_neon-vfpv4|armv7-eabihf|armv7-eabihf--musl--stable-2026.08-1|arm-buildroot-linux-musleabihf
           "
 
           echo "$TARGETS" | while IFS='|' read -r ARCH FAMILY TARNAME PREFIX; do
@@ -45,6 +45,13 @@ jobs:
             tar -xf "toolchains/${TARNAME}.tar.xz" -C toolchains
             CC="toolchains/${TARNAME}/bin/${PREFIX}-gcc"
             STRIP="toolchains/${TARNAME}/bin/${PREFIX}-strip"
+            if [ ! -x "$CC" ]; then
+              echo "Expected $CC not found; available gcc wrappers:"
+              ls -la "toolchains/${TARNAME}/bin/"*-gcc* || true
+              CC="$(find "toolchains/${TARNAME}/bin" -maxdepth 1 \( -type f -o -type l \) -name '*-gcc' ! -name '*.br_real' | head -n 1)"
+              STRIP="${CC%-gcc}-strip"
+            fi
+            echo "Using CC=$CC STRIP=$STRIP"
             mkdir -p "build/${ARCH}"
             "$CC" -std=gnu11 -Wall -O2 -DNO_NOTIFY -static-libgcc $SRCS -o "build/${ARCH}/mentohust" -ldl
             "$STRIP" "build/${ARCH}/mentohust"

@@ -1,0 +1,83 @@
+name: Build OpenWrt MentoHUST Feed
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build multi-arch packages and opkg feed
+        run: |
+          set -euo pipefail
+          mkdir -p toolchains build feed
+          VER="0.3.1-2"
+          LUCI_VER="1.0.1-1"
+          SRC="mentohust/src"
+          SRCS="$SRC/mentohust.c $SRC/dlfunc.c $SRC/md5.c $SRC/mycheck.c $SRC/myconfig.c $SRC/myfunc.c $SRC/mylog.c $SRC/strnormalize.c $SRC/myini.c $SRC/mystate.c"
+
+          TARGETS="
+          aarch64_cortex-a53|aarch64|aarch64--musl--stable-2026.08-1|aarch64-buildroot-linux-musl
+          x86_64|x86-64|x86-64--musl--stable-2026.08-1|x86_64-buildroot-linux-musl
+          mipsel_24kc|mips32el|mips32el--musl--stable-2026.08-1|mipsel-buildroot-linux-musl
+          arm_cortex-a7_neon-vfpv4|armv7-eabihf|armv7-eabihf--musl--stable-2026.08-1|arm-buildroot-linux-muslgnueabihf
+          "
+
+          echo "$TARGETS" | while IFS='|' read -r ARCH FAMILY TARNAME PREFIX; do
+            [ -z "$ARCH" ] && continue
+            echo "=== Building $ARCH ($TARNAME) ==="
+            URL="https://toolchains.bootlin.com/downloads/releases/toolchains/${FAMILY}/tarballs/${TARNAME}.tar.xz"
+            curl -fL --retry 3 -o "toolchains/${TARNAME}.tar.xz" "$URL"
+            tar -xf "toolchains/${TARNAME}.tar.xz" -C toolchains
+            CC="toolchains/${TARNAME}/bin/${PREFIX}-gcc"
+            STRIP="toolchains/${TARNAME}/bin/${PREFIX}-strip"
+            mkdir -p "build/${ARCH}"
+            "$CC" -std=gnu11 -Wall -O2 -DNO_NOTIFY -static-libgcc $SRCS -o "build/${ARCH}/mentohust" -ldl
+            "$STRIP" "build/${ARCH}/mentohust"
+            python3 scripts/build_feed.py \
+              --arch "$ARCH" \
+              --bin "build/${ARCH}/mentohust" \
+              --out feed \
+              --version "$VER" \
+              --luci-version "$LUCI_VER"
+          done
+
+      - name: Upload feed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: opkg-feed
+          path: feed/
+
+      - name: Deploy feed to Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy feed --project-name=openwrt-mentohust --branch=main
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            feed/*/*.ipk
+            feed/*/Packages
+            feed/*/Packages.gz

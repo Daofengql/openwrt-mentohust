@@ -1,0 +1,82 @@
+<script type="text/javascript">//<![CDATA[
+var mhStatusUrl = '<%=url([[admin]], [[services]], [[mentohust]], [[status]])%>';
+var mhLogUrl = '<%=url([[admin]], [[services]], [[mentohust]], [[log]])%>';
+var mhReconnectUrl = '<%=url([[admin]], [[services]], [[mentohust]], [[reconnect]])%>';
+var mhToken = '<%=token%>';
+
+function mhUpdateLog() {
+	XHR.get(mhLogUrl, null, function(x, data) {
+		var pre = document.getElementById('mentohust_log');
+		if (!pre || !data) return;
+		var nearBottom = (pre.scrollHeight - pre.scrollTop - pre.clientHeight) < 40;
+		pre.textContent = data.log || '(暂无日志)';
+		if (nearBottom) {
+			pre.scrollTop = pre.scrollHeight;
+		}
+	});
+}
+
+function mhReconnect(btn) {
+	var oldText = btn.value;
+	btn.disabled = true;
+	btn.value = '正在重连...';
+	XHR.post(mhReconnectUrl, { token: mhToken }, function() {
+		setTimeout(function() {
+			btn.disabled = false;
+			btn.value = oldText;
+			mhUpdateLog();
+		}, 1500);
+	});
+}
+
+XHR.poll(2, mhStatusUrl, null,
+	function(x, data) {
+		var tb = document.getElementById('mentohust_status');
+		if (data && tb) {
+			if (data.running) {
+				tb.innerHTML = '<em style="color:green"><b>MentoHUST <%:RUNNING%></b></em>';
+			} else {
+				tb.innerHTML = '<em style="color:red"><b>MentoHUST <%:NOT RUNNING%></b></em>';
+			}
+		}
+	}
+);
+
+XHR.poll(3, mhLogUrl, null,
+	function(x, data) {
+		var pre = document.getElementById('mentohust_log');
+		if (!pre || !data) return;
+		var nearBottom = (pre.scrollHeight - pre.scrollTop - pre.clientHeight) < 40;
+		pre.textContent = data.log || '(暂无日志)';
+		if (nearBottom) {
+			pre.scrollTop = pre.scrollHeight;
+		}
+	}
+);
+//]]>
+</script>
+<style>
+.mh-toolbar { margin: 8px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#mentohust_log {
+	margin: 8px 0 0 0;
+	padding: 10px;
+	max-height: 280px;
+	overflow: auto;
+	background: #1e1e1e;
+	color: #d4d4d4;
+	font-family: monospace;
+	font-size: 12px;
+	line-height: 1.45;
+	border-radius: 4px;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+</style>
+<fieldset class="cbi-section">
+	<div class="mh-toolbar">
+		<span id="mentohust_status"><em><%:Collecting data...%></em></span>
+		<input type="button" class="cbi-button cbi-button-apply" value="重新认证" onclick="mhReconnect(this)" />
+		<input type="button" class="cbi-button cbi-button-neutral" value="刷新日志" onclick="mhUpdateLog()" />
+	</div>
+	<pre id="mentohust_log">正在读取日志...</pre>
+</fieldset>

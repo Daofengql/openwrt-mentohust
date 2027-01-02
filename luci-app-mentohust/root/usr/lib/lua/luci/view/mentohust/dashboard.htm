@@ -1,0 +1,71 @@
+<%+header%>
+<link rel="stylesheet" href="<%=resource%>/mentohust/style.css?v=0.4.0" />
+
+<h2><%:MentoHUST%></h2>
+<div class="cbi-map-descr"><%:Live authentication dashboard, account switcher, server prompts, and syslog stream.%></div>
+
+<div class="mh-card">
+	<div class="mh-header-row">
+		<div class="mh-badge-wrap">
+			<span id="mh_badge" class="mh-badge mh-badge-muted"><%:Collecting data...%></span>
+			<span id="mh_version" class="mh-meta"></span>
+		</div>
+		<div class="mh-actions">
+			<input type="button" class="cbi-button cbi-button-apply" value="<%:Hot Reconnect%>" onclick="mhDashboard.reconnect(this, false)" />
+			<input type="button" class="cbi-button cbi-button-action" value="<%:Restart Service%>" onclick="mhDashboard.reconnect(this, true)" />
+		</div>
+	</div>
+
+	<div id="mh_server_alert" class="mh-alert" style="display:none;"></div>
+
+	<div class="mh-grid">
+		<div class="mh-stat"><div class="mh-stat-k"><%:Active Account%></div><div id="mh_acc" class="mh-stat-v">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:Online Uptime%></div><div id="mh_uptime" class="mh-stat-v">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:WAN Interface / IP%></div><div id="mh_net" class="mh-stat-v">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:WAN MTU%></div><div id="mh_mtu" class="mh-stat-v">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:Local / Server MAC%></div><div id="mh_macs" class="mh-stat-v mh-mono">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:Last Connectivity Probe%></div><div id="mh_probe" class="mh-stat-v">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:Reauth / Switch / Reset%></div><div id="mh_counters" class="mh-stat-v">-</div></div>
+	</div>
+
+	<div id="mh_switcher_box" class="mh-switcher" style="display:none;">
+		<label for="mh_acc_select"><%:Quick Switch Account%>:</label>
+		<select id="mh_acc_select"></select>
+		<input type="button" class="cbi-button cbi-button-action" value="<%:Switch Now%>" onclick="mhDashboard.switchAccount(this)" />
+		<span id="mh_switch_msg" class="mh-meta"></span>
+	</div>
+</div>
+
+<div class="mh-card">
+	<div class="mh-header-row">
+		<h3 style="margin:0;"><%:Account Pool Status%></h3>
+		<span class="mh-meta"><%:Auto-failover order & cooldowns%></span>
+	</div>
+	<div id="mh_acc_table_wrap" class="mh-table-wrap"><span class="mh-meta">-</span></div>
+</div>
+
+<div class="mh-card">
+	<div class="mh-header-row">
+		<h3 style="margin:0;"><%:Live Logs%></h3>
+		<div class="mh-actions">
+			<select id="mh_log_filter" onchange="mhDashboard.refreshLog()">
+				<option value="all"><%:All Logs%></option>
+				<option value="warn"><%:Warnings & Errors Only%></option>
+			</select>
+			<input type="button" class="cbi-button cbi-button-neutral" value="<%:Refresh Logs%>" onclick="mhDashboard.refreshLog()" />
+		</div>
+	</div>
+	<pre id="mh_log" class="mh-log"><%:Collecting data...%></pre>
+</div>
+
+<script type="text/javascript">//<![CDATA[
+window.MH_CFG = {
+	token: '<%=token%>',
+	statusUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_status]])%>',
+	logUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_log]])%>',
+	reconnectUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_reconnect]])%>',
+	switchUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_switch]])%>'
+};
+//]]></script>
+<script type="text/javascript" src="<%=resource%>/mentohust/dashboard.js?v=0.4.0"></script>
+<%+footer%>

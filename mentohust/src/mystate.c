@@ -7,7 +7,14 @@
 * 作	者：HustMoon@BYHH
 * 邮	箱：www.ehust@gmail.com
 */
+#define _GNU_SOURCE
 #include "mystate.h"
+#include "runtime_cfg.h"
+#include "account_pool.h"
+#include "probe.h"
+#include "policy.h"
+#include "net_ops.h"
+#include "telemetry.h"
 #include "myfunc.h"
 #include "mylog.h"
 #include "dlfunc.h"
@@ -19,13 +26,16 @@
 #include <netinet/in.h>
 
 #define MAX_SEND_COUNT		3	/* 最大超时次数 */
-#define MAX_PROBE_FAIL		2	/* 连续探测失败触发重连次数 */
 
 volatile int state = ID_DISCONNECT;	/* 认证状态 */
 const u_char *capBuf = NULL;	/* 抓到的包 */
 static u_char sendPacket[0x3E8];	/* 用来发送的包 */
 static int sendCount = 0;	/* 同一阶段发包计数 */
 static int probeFailCount = 0;	/* 外网连通性探测连续失败计数 */
+static int startTimeoutRounds = 0;	/* 连续未收到802.1X响应的认证轮次 */
+static int sawEapolThisRound = 0;	/* 本轮是否收到过合法EAPOL响应 */
+static unsigned long long lastProbeMs = 0;	/* 上次连通性探测时间(ms) */
+static unsigned long long lastStateWriteMs = 0;	/* 上次状态刷新时间(ms) */
 static unsigned long long timerDeadlineMs = 0;	/* 下次定时触发时间(ms) */
 static unsigned long long timerPeriodMs = 0;	/* 定时器周期(ms) */
 
@@ -59,12 +69,25 @@ static int sendChallengePacket();   /* 发送Md5 Challenge包 */
 static int sendEchoPacket();	/* 发送心跳包 */
 static int sendLogoffPacket();  /* 发送退出包 */
 static int waitEchoPacket();	/* 等候响应包 */
+static int handleBypassTick();	/* 免认证直通待机检查 */
+static int handleSleepTick();	/* 定时休眠检查 */
 
 static unsigned long long now_ms(void)
 {
-	struct timespec ts;
-	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (unsigned long long)ts.tv_sec * 1000ULL + (unsigned long long)(ts.tv_nsec / 1000000ULL);
+	return rt_mono_ms();
+}
+
+void mystate_reset_for_reauth(void)
+{
+	startTimeoutRounds = 0;
+	sawEapolThisRound = 0;
+	probeFailCount = 0;
+}
+
+void mystate_on_eapol_rx(void)
+{
+	sawEapolThisRound = 1;
+	startTimeoutRounds = 0;
 }
 
 static void setTimer(unsigned interval) /* 设置定时器 */
@@ -112,21 +135,43 @@ int switchState(int type)
 	{
 		state = type;
 		sendCount = 0;
-		if (type != ID_ECHO)
+		if (type != ID_ECHO && type != ID_BYPASS)
 			probeFailCount = 0;
+		policy_publish_state(type);
 	}
-	if (sendCount>=MAX_SEND_COUNT && type!=ID_ECHO)  /* 超时太多次？ */
+	if (type == ID_START && sendCount == 1 && !sawEapolThisRound && g_rt.bypass_when_online && ip != 0)
+	{
+		if (probe_check_online() == PROBE_RES_OK) {
+			mh_log(MH_LOG_INFO, "未发现 802.1X 服务器且外网已连通，进入免认证直通待机模式");
+			return switchState(ID_BYPASS);
+		}
+	}
+	if (sendCount>=MAX_SEND_COUNT && type!=ID_ECHO && type!=ID_BYPASS && type!=ID_SLEEP)  /* 超时太多次？ */
 	{
 		switch (type)
 		{
 		case ID_START:
-			mh_log(MH_LOG_WARN, "寻找认证服务器超时，%u秒后重启认证", restartWait);
+			if (!sawEapolThisRound) {
+				startTimeoutRounds++;
+				if (g_rt.bypass_when_online && ip != 0 && probe_check_online() == PROBE_RES_OK) {
+					mh_log(MH_LOG_INFO, "未发现 802.1X 服务器且外网已连通，进入免认证直通待机模式");
+					return switchState(ID_BYPASS);
+				}
+				if (policy_should_soft_reset(startTimeoutRounds)) {
+					int r = policy_try_soft_reset();
+					startTimeoutRounds = 0;
+					if (r == 1)
+						return switchState(ID_BYPASS);
+					return restart_after(3);
+				}
+			}
+			mh_log(MH_LOG_WARN, "寻找认证服务器超时，准备退避重试");
 			break;
 		case ID_IDENTITY:
-			mh_log(MH_LOG_WARN, "发送用户名超时，%u秒后重启认证", restartWait);
+			mh_log(MH_LOG_WARN, "发送用户名超时，准备重试");
 			break;
 		case ID_CHALLENGE:
-			mh_log(MH_LOG_WARN, "发送密码超时，%u秒后重启认证", restartWait);
+			mh_log(MH_LOG_WARN, "发送密码超时，准备重试");
 			break;
 		case ID_WAITECHO:
 			mh_log(MH_LOG_WARN, "等候赛尔响应包超时，转为自行响应");
@@ -146,22 +191,54 @@ int switchState(int type)
 		return sendChallengePacket();
 	case ID_WAITECHO:	/* 塞尔的就不ping了，不好计时 */
 		return waitEchoPacket();
+	case ID_BYPASS:
+		return handleBypassTick();
+	case ID_SLEEP:
+		return handleSleepTick();
 	case ID_ECHO:
-		if (sendCount > 0 && (unsigned)sendCount * echoInterval >= 60) {	/* 每分钟探测一次外网连通性 */
-			if (isOnline() == -1) {
+		if (rt_in_sleep_window()) {
+			mh_log(MH_LOG_INFO, "已进入定时休眠窗口 (%s)，优雅下线并休眠", g_rt.sleep_window);
+			sendLogoffPacket();
+			return switchState(ID_SLEEP);
+		}
+		if (sendCount > 0 && rt_check_daily_reauth()) {
+			mh_log(MH_LOG_INFO, "触发每日定时刷新认证 (%s)", g_rt.daily_reauth);
+			return switchState(ID_START);
+		}
+		if (sendCount > 0 && acc_needs_schedule_rotation()) {
+			sendLogoffPacket();
+			if (policy_check_schedule_rotation())
+				return switchState(ID_START);
+		}
+		if (sendCount > 0 && (now_ms() - lastProbeMs) >= (unsigned long long)g_rt.probe_interval * 1000ULL) {
+			int pres;
+			ProbeSnapshot ps;
+			lastProbeMs = now_ms();
+			pres = probe_check_online();
+			probe_get_snapshot(&ps);
+			if (pres != PROBE_RES_OK) {
 				probeFailCount++;
-				mh_log(MH_LOG_WARN, "外网连通性探测失败 (%d/%d)", probeFailCount, MAX_PROBE_FAIL);
-				if (probeFailCount >= MAX_PROBE_FAIL) {
-					mh_log(MH_LOG_ERR, "连续 %d 次外网探测失败，判定为静默掉线，主动重启认证", probeFailCount);
+				mh_log(MH_LOG_WARN, "外网连通性探测失败 (%d/%u, %s)",
+					probeFailCount, g_rt.probe_fail_threshold, ps.last_target);
+				telemetry_append_metric("probe_fail", ps.last_target, ps.last_rtt_ms);
+				policy_publish_state(ID_ECHO);
+				if (pres == PROBE_RES_PORTAL || (unsigned)probeFailCount >= g_rt.probe_fail_threshold) {
+					mh_log(MH_LOG_ERR, "外网探测异常 (%s)，判定为静默掉线，主动重启认证",
+						pres == PROBE_RES_PORTAL ? "Captive Portal 劫持" : "连续探测失败");
 					probeFailCount = 0;
+					policy_on_offline(pres == PROBE_RES_PORTAL ? "captive_portal" : "probe_timeout");
 					return switchState(ID_START);
 				}
 			} else {
 				if (probeFailCount > 0)
-					mh_log(MH_LOG_INFO, "外网连通性探测已恢复");
+					mh_log(MH_LOG_INFO, "外网连通性探测已恢复 (%s, %dms)", ps.last_target, ps.last_rtt_ms);
 				probeFailCount = 0;
+				telemetry_append_metric("probe_ok", ps.last_target, ps.last_rtt_ms);
+				policy_publish_state(ID_ECHO);
 			}
-			sendCount = 0;
+		} else if ((now_ms() - lastStateWriteMs) >= 15000ULL) {
+			lastStateWriteMs = now_ms();
+			policy_publish_state(ID_ECHO);
 		}
 #ifndef NO_ARP
 		if (gateMAC[0] != 0xFE)
@@ -174,14 +251,24 @@ int switchState(int type)
 	return 0;
 }
 
-int restart()
+int restart_after(unsigned wait_sec)
 {
 	if (startMode >= 3)	/* 标记服务器地址为未获取 */
 		startMode -= 3;
 	state = ID_START;
 	sendCount = -1;
-	setTimer(restartWait);	/* restartWait秒后或者服务器请求后重启认证 */
+	sawEapolThisRound = 0;
+	if (wait_sec == 0)
+		wait_sec = 1;
+	mh_log(MH_LOG_INFO, "%u 秒后重新发起认证", wait_sec);
+	setTimer(wait_sec);
+	policy_publish_state(ID_START);
 	return 0;
+}
+
+int restart()
+{
+	return restart_after(policy_next_backoff_wait(restartWait));
 }
 
 static int renewIP()
@@ -192,8 +279,8 @@ static int renewIP()
 			mh_log(MH_LOG_INFO, "网卡 %s 已有IP %s (由 netifd 管理)，跳过外部 DHCP", nic, formatIP(ip));
 		} else {
 			int i;
-			mh_log(MH_LOG_INFO, "网卡 %s 暂无IP，调用 ubus renew 并等待...", nic);
-			system("ubus call network.interface.wan renew >/dev/null 2>&1");
+			mh_log(MH_LOG_INFO, "网卡 %s 暂无IP，调用动态 ubus renew 并等待...", nic);
+			net_renew_dhcp(nic);
 			for (i = 0; i < 10; i++) {
 				sleep(1);
 				if (fillHeader() != -1 && ip != 0) {
@@ -229,10 +316,15 @@ static void fillEtherAddr(u_int32_t protocol)
 
 static int sendStartPacket()
 {
+	if (sendCount == 0 && rt_in_sleep_window()) {
+		mh_log(MH_LOG_INFO, "当前处于定时休眠窗口 (%s)，暂停认证", g_rt.sleep_window);
+		return switchState(ID_SLEEP);
+	}
 	if (startMode%3 == 2)	/* 赛尔 */
 	{
 		if (sendCount == 0)
 		{
+			sawEapolThisRound = 0;
 			mh_log(MH_LOG_INFO, "寻找认证服务器...");
 			memcpy(sendPacket, STANDARD_ADDR, 6);
 			memcpy(sendPacket+0x06, localMAC, 6);
@@ -245,7 +337,8 @@ static int sendStartPacket()
 	}
 	if (sendCount == 0)
 	{
-		if (fillHeader() == -1 || ip == 0) {
+		sawEapolThisRound = 0;
+		if (fillHeader() == -1 || (ip == 0 && dhcpMode != 2)) {
 			mh_log(MH_LOG_WARN, "网卡 %s 尚未获取到有效IP，等待重试", nic);
 			return restart();
 		}
@@ -351,12 +444,63 @@ static int sendEchoPacket()
 			0x7F,0x9F,0xFF,0xFF,0xF7,0x2B,0xFF,0xFF,0x37,0x77,0x7F,0x3F,0xFF
 		};
 		mh_log(MH_LOG_INFO, "进入在线保活阶段 (心跳间隔 %us)...", echoInterval);
+		lastProbeMs = now_ms();
+		lastStateWriteMs = now_ms();
+		startTimeoutRounds = 0;
+		policy_on_auth_success();
 		fillEtherAddr(0x888E01BF);
 		memcpy(sendPacket+0x10, echo, sizeof(echo));
 		setTimer(echoInterval);
 	}
 	fillEchoPacket(sendPacket);
 	return pcap_sendpacket(hPcap, sendPacket, 0x2D);
+}
+
+static int handleBypassTick()
+{
+	if (sendCount == 0) {
+		startTimeoutRounds = 0;
+		probeFailCount = 0;
+		lastProbeMs = now_ms();
+		policy_on_bypass_enter();
+		setTimer(g_rt.probe_interval);
+		return 0;
+	}
+	{
+		int pres = probe_check_online();
+		lastProbeMs = now_ms();
+		if (pres == PROBE_RES_OK) {
+			probeFailCount = 0;
+			policy_publish_state(ID_BYPASS);
+			return 0;
+		}
+		probeFailCount++;
+		if (pres == PROBE_RES_PORTAL || (unsigned)probeFailCount >= g_rt.probe_fail_threshold) {
+			mh_log(MH_LOG_INFO, "免认证待机探测中断，退出直通待机并启动 802.1X 认证");
+			probeFailCount = 0;
+			return switchState(ID_START);
+		}
+		policy_publish_state(ID_BYPASS);
+		return 0;
+	}
+}
+
+static int handleSleepTick()
+{
+	if (sendCount == 0) {
+		policy_on_sleep_enter();
+		setTimer(30);
+		return 0;
+	}
+	if (!rt_in_sleep_window()) {
+		mh_log(MH_LOG_INFO, "定时休眠窗口结束，自动唤醒发起认证");
+		policy_on_wake();
+		if (dhcpMode == 3)
+			return switchState(ID_DHCP);
+		return switchState(ID_START);
+	}
+	policy_publish_state(ID_SLEEP);
+	return 0;
 }
 
 static int sendLogoffPacket()

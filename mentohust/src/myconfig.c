@@ -10,10 +10,12 @@
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #else
-static const char *VERSION = "0.3.1";
+static const char *VERSION = "0.4.0";
 #endif
 
 #include "myconfig.h"
+#include "runtime_cfg.h"
+#include "account_pool.h"
 #include "myini.h"
 #include "myfunc.h"
 #include "mylog.h"
@@ -153,10 +155,21 @@ void initConfig(int argc, char **argv)
 	int saveFlag = 0;	/* 是否需要保存参数 */
 	int exitFlag = 0;	/* 0Nothing 1退出 2重启 */
 	int daemonMode = D_DAEMONMODE;	/* 是否后台运行 */
+	int i, hasExtraConf = 0;
 
+	rt_init_defaults();
 	mh_log(MH_LOG_INFO, "欢迎使用 MentoHUST 版本: %s (Custom)", VERSION);
-	saveFlag = (readFile(&daemonMode)==0 ? 0 : 1);
+
+	for (i = 1; i < argc; i++) {
+		if ((argv[i][0] == '-' || argv[i][0] == '/') && argv[i][1] == 'X' && strlen(argv[i]) > 2) {
+			hasExtraConf = 1;
+			break;
+		}
+	}
+	if (!hasExtraConf)
+		saveFlag = (readFile(&daemonMode)==0 ? 0 : 1);
 	readArg(argc, argv, &saveFlag, &exitFlag, &daemonMode);
+	acc_ensure_pool();
 #ifndef NO_NOTIFY
 	if (showNotify) {
 		seteuid(getuid());
@@ -178,7 +191,8 @@ void initConfig(int argc, char **argv)
 #endif
 	if (nic[0] == '\0')
 	{
-		saveFlag = 1;
+		if (!hasExtraConf)
+			saveFlag = 1;
 		if (getAdapter() == -1) {	/* 找不到（第一块）网卡？ */
 #ifndef NO_NOTIFY
 			if (showNotify)
@@ -187,19 +201,32 @@ void initConfig(int argc, char **argv)
 			exit(EXIT_FAILURE);
 		}
 	}
+	if (!rt_validate_nic(nic)) {
+		mh_log(MH_LOG_ERR, "无效的网卡名称: %s", nic);
+		exit(EXIT_FAILURE);
+	}
 	if (userName[0]=='\0' || password[0]=='\0')	/* 未写用户名密码？ */
 	{
+		if (!isatty(STDIN_FILENO)) {
+			mh_log(MH_LOG_ERR, "未配置有效的用户名或密码，退出");
+			exit(EXIT_FAILURE);
+		}
 		saveFlag = 1;
 		printf("?? 请输入用户名: ");
-		scanf("%s", userName);
+		if (scanf("%64s", userName) != 1)
+			exit(EXIT_FAILURE);
 		printf("?? 请输入密码: ");
-		scanf("%s", password);
+		if (scanf("%64s", password) != 1)
+			exit(EXIT_FAILURE);
 		printf("?? 请选择组播地址(0标准 1锐捷私有 2赛尔): ");
-		scanf("%u", &startMode);
+		if (scanf("%u", &startMode) != 1)
+			startMode = 1;
 		startMode %= 3;
 		printf("?? 请选择DHCP方式(0不使用 1二次认证 2认证后 3认证前): ");
-		scanf("%u", &dhcpMode);
+		if (scanf("%u", &dhcpMode) != 1)
+			dhcpMode = 1;
 		dhcpMode %= 4;
+		acc_ensure_pool();
 	}
 	checkRunning(exitFlag, daemonMode);
 	if (startMode%3==2 && gateway==0)	/* 赛尔且未填写网关地址 */
@@ -218,6 +245,8 @@ void initConfig(int argc, char **argv)
 #endif
 		exit(EXIT_FAILURE);
 	}
+	if (g_rt.original_mac[0] == '\0')
+		snprintf(g_rt.original_mac, sizeof(g_rt.original_mac), "%s", formatHex(localMAC, 6));
 	if (saveFlag)
 		saveConfig(daemonMode);
 }
@@ -350,6 +379,8 @@ static void readArg(int argc, char **argv, int *saveFlag, int *exitFlag, int *da
 				*daemonMode = atoi(str+2) % 4;
 			else if (c == 'l')
 				maxFail = atoi(str+2);
+			else if (c == 'X')
+				rt_load_config(str+2);
 		}
 	}
 }
@@ -476,6 +507,22 @@ static int openPcap()
 		return -1;
 	}
 	pcap_freecode(&fcode);
+	return 0;
+}
+
+int reopenPcap(void)
+{
+	char errbuf[PCAP_ERRBUF_SIZE];
+	if (hPcap != NULL) {
+		pcap_close(hPcap);
+		hPcap = NULL;
+	}
+	if (fillHeader() == -1)
+		return -1;
+	if (openPcap() == -1)
+		return -1;
+	if (pcap_setnonblock(hPcap, 1, errbuf) != 0)
+		mh_log(MH_LOG_WARN, "设置 pcap 非阻塞失败: %s", errbuf);
 	return 0;
 }
 

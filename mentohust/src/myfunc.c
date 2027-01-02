@@ -7,6 +7,7 @@
 * 作	者：HustMoon@BYHH
 */
 #include "myfunc.h"
+#include "probe.h"
 #include "mylog.h"
 #include "md5.h"
 #include "mycheck.h"
@@ -484,115 +485,7 @@ void fillCernetAddr(u_char *buf)
 	memset(buf+0x24, 0, 4);	/* memcpy(buf+0x24, &dns, 4); */
 }
 
-static u_int16_t icmp_checksum(const u_int16_t *addr, int len)
-{
-	u_int32_t sum = 0;
-	while (len > 1) {
-		sum += *addr++;
-		len -= 2;
-	}
-	if (len == 1)
-		sum += *(const u_char *)addr;
-	sum = (sum >> 16) + (sum & 0xFFFF);
-	sum += (sum >> 16);
-	return (u_int16_t)(~sum);
-}
-
-static int tcp_probe(const char *host_ip, u_int16_t port, int timeout_ms)
-{
-	int sock = socket(AF_INET, SOCK_STREAM, 0);
-	struct sockaddr_in addr;
-	struct pollfd pfd;
-	int flags, rc, so_err = 0;
-	socklen_t slen = sizeof(so_err);
-
-	if (sock < 0)
-		return -1;
-	flags = fcntl(sock, F_GETFL, 0);
-	if (flags >= 0)
-		fcntl(sock, F_SETFL, flags | O_NONBLOCK);
-
-	memset(&addr, 0, sizeof(addr));
-	addr.sin_family = AF_INET;
-	addr.sin_port = htons(port);
-	if (inet_pton(AF_INET, host_ip, &addr.sin_addr) != 1) {
-		close(sock);
-		return -1;
-	}
-
-	rc = connect(sock, (struct sockaddr *)&addr, sizeof(addr));
-	if (rc == 0) {
-		close(sock);
-		return 0;
-	}
-	if (errno != EINPROGRESS) {
-		close(sock);
-		return -1;
-	}
-
-	pfd.fd = sock;
-	pfd.events = POLLOUT;
-	rc = poll(&pfd, 1, timeout_ms);
-	if (rc > 0 && getsockopt(sock, SOL_SOCKET, SO_ERROR, &so_err, &slen) == 0 && so_err == 0) {
-		close(sock);
-		return 0;
-	}
-	close(sock);
-	return -1;
-}
-
 int isOnline()
 {
-	static u_int16_t seq = 0;
-	if (pingHost != 0) {
-		int sock = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
-		if (sock >= 0) {
-			struct sockaddr_in dest, from;
-			struct pollfd pfd;
-			u_char pkt[64];
-			u_char rbuf[256];
-			u_int16_t pid = (u_int16_t)(getpid() & 0xFFFF);
-			int t;
-
-			memset(&dest, 0, sizeof(dest));
-			dest.sin_family = AF_INET;
-			dest.sin_addr.s_addr = pingHost;
-			pfd.fd = sock;
-			pfd.events = POLLIN;
-
-			for (t = 1; t <= 2; t++) {
-				memset(pkt, 0, sizeof(pkt));
-				pkt[0] = 8; /* Echo Request */
-				pkt[1] = 0;
-				*(u_int16_t *)(pkt + 4) = htons(pid);
-				*(u_int16_t *)(pkt + 6) = htons(++seq);
-				memcpy(pkt + 8, "MentoHUST-Probe", 15);
-				*(u_int16_t *)(pkt + 2) = icmp_checksum((const u_int16_t *)pkt, sizeof(pkt));
-
-				if (sendto(sock, pkt, sizeof(pkt), 0, (struct sockaddr *)&dest, sizeof(dest)) >= 0) {
-					int rt = poll(&pfd, 1, 1500);
-					if (rt > 0) {
-						socklen_t flen = sizeof(from);
-						ssize_t n = recvfrom(sock, rbuf, sizeof(rbuf), 0, (struct sockaddr *)&from, &flen);
-						if (n >= 28) {
-							int ihl = (rbuf[0] & 0x0F) * 4;
-							if (n >= ihl + 8 && rbuf[ihl] == 0 && *(u_int16_t *)(rbuf + ihl + 4) == htons(pid)) {
-								close(sock);
-								return 0;
-							}
-						}
-					}
-				}
-			}
-			close(sock);
-		} else {
-			mh_log(MH_LOG_WARN, "ICMP 探测套接字创建失败: %s", strerror(errno));
-		}
-		return -1;
-	}
-
-	/* Default internet connectivity probe when pingHost == 0 */
-	if (tcp_probe("223.6.6.6", 443, 2000) == 0 || tcp_probe("1.12.12.12", 443, 2000) == 0 || tcp_probe("120.53.53.53", 443, 2000) == 0)
-		return 0;
-	return -1;
+	return (probe_check_online() == PROBE_RES_OK) ? 0 : -1;
 }

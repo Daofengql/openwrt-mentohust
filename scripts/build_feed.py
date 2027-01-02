@@ -14,7 +14,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
 NOW = int(time.time())
-FEED_DOMAIN = "https://opkg.silverdragon.cn"
+FEED_DOMAIN = "https://openwrt-mentohust.pages.dev"
 
 
 def sfh_hash(data: bytes, init: int | None = None) -> int:
@@ -225,8 +225,9 @@ def build_arch(arch: str, bin_path: Path, out_root: Path, version: str, luci_ver
         f"Section: net\n"
         f"Architecture: {arch}\n"
         f"Installed-Size: {len(bin_data)}\n"
-        f"Description: A Ruijie Client Daemon (Custom build with syslog UTF-8 logging,\n"
-        f" poll event loop, netifd DHCP integration and active TCP 443 drop detection).\n"
+        f"Description: A Ruijie Client Daemon (v0.4.0 modular build with multi-account pool,\n"
+        f" per-account MAC binding, no-auth travel bypass, bound HTTP 204/TCP drop detection,\n"
+        f" curfew scheduling, backoff retry, soft-reset, JSON state and event hooks).\n"
     )
     mh_name = f"mentohust_{version}_{arch}.ipk"
     mh_bytes = make_ipk(
@@ -240,33 +241,29 @@ def build_arch(arch: str, bin_path: Path, out_root: Path, version: str, luci_ver
     )
     packages_meta.append((mh_name, mh_ctrl, mh_bytes))
 
-    # 2. luci-app-mentohust
+    # 2. luci-app-mentohust (auto-discover all files under luci-app-mentohust/root)
     luci_root = BASE / "luci-app-mentohust" / "root"
-    luci_files = [
-        ("etc/config/mentohust", 0o644),
-        ("etc/init.d/mentohust", 0o755),
-        ("etc/uci-defaults/luci-mentohust", 0o755),
-        ("usr/lib/lua/luci/controller/mentohust.lua", 0o644),
-        ("usr/lib/lua/luci/model/cbi/mentohust.lua", 0o644),
-        ("usr/lib/lua/luci/view/mentohust/mentohust_status.htm", 0o644),
-        ("usr/share/rpcd/acl.d/luci-app-mentohust.json", 0o644),
-    ]
     luci_data = []
     luci_size = 0
-    for rel, mode in luci_files:
-        raw = (luci_root / rel).read_bytes().replace(b"\r\n", b"\n")
+    exec_prefixes = ("etc/init.d/", "etc/hotplug.d/", "etc/uci-defaults/", "usr/lib/mentohust/")
+    for p in sorted(luci_root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(luci_root).as_posix()
+        mode = 0o755 if (rel.startswith(exec_prefixes) or rel.endswith(".sh")) else 0o644
+        raw = p.read_bytes().replace(b"\r\n", b"\n")
         luci_size += len(raw)
         luci_data.append((rel, raw, mode))
     luci_ctrl = (
         f"Package: luci-app-mentohust\n"
         f"Version: {luci_version}\n"
-        f"Depends: libc, mentohust\n"
+        f"Depends: libc, mentohust (>= {version})\n"
         f"Section: luci\n"
         f"Maintainer: Daofengql\n"
         f"Architecture: all\n"
         f"Installed-Size: {luci_size}\n"
-        f"Description: LuCI support for MentoHUST (Custom build with live log viewer,\n"
-        f" reconnect button, graceful procd stop and proper command quoting).\n"
+        f"Description: LuCI support for MentoHUST (Modular multi-tab UI with live dashboard,\n"
+        f" unlimited account pool, travel bypass, fw4 TTL/DHCP hygiene, notifications, hooks and diagnostics).\n"
     )
     luci_postinst_pkg = (
         b'[ -n "${IPKG_INSTROOT}" ] || {\n'
@@ -415,7 +412,7 @@ a:hover{{text-decoration:underline}}
 </head>
 <body>
 <h1>OpenWrt MentoHUST opkg Feed</h1>
-<p class="sub">Custom MentoHUST (syslog UTF-8, poll event loop, netifd DHCP, TCP 443 drop detection) + LuCI UI + zh-cn i18n</p>
+<p class="sub">v0.4.0 Modular Edition: Unlimited Account Pool + Per-Account MAC + Travel No-Auth Bypass + Bound HTTP 204/TCP Drop Detection + fw4 Hygiene + Notifications & Diagnostics</p>
 {''.join(sections)}
 <footer><p class="sub">Source: <a href="https://github.com/Daofengql/openwrt-mentohust">github.com/Daofengql/openwrt-mentohust</a></p></footer>
 </body>
@@ -429,8 +426,8 @@ def main():
     ap.add_argument("--arch", default="aarch64_cortex-a53")
     ap.add_argument("--bin", dest="bin_path", required=True)
     ap.add_argument("--out", default="feed")
-    ap.add_argument("--version", default="0.3.1-2")
-    ap.add_argument("--luci-version", default="1.0.1-1")
+    ap.add_argument("--version", default="0.4.0-1")
+    ap.add_argument("--luci-version", default="1.1.0-1")
     args = ap.parse_args()
 
     out_root = Path(args.out).resolve()

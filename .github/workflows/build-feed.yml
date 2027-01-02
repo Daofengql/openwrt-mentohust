@@ -21,14 +21,35 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Static checks (Shell, Lua, JS, JSON)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1 >/dev/null
+          for f in \
+            luci-app-mentohust/root/etc/init.d/mentohust \
+            luci-app-mentohust/root/etc/hotplug.d/iface/99-mentohust \
+            luci-app-mentohust/root/etc/uci-defaults/luci-mentohust \
+            luci-app-mentohust/root/usr/lib/mentohust/*.sh; do
+            echo "Checking sh: $f"
+            sh -n "$f"
+          done
+          for f in $(find luci-app-mentohust/root/usr/lib/lua -name '*.lua'); do
+            echo "Checking lua: $f"
+            luac5.1 -p "$f"
+          done
+          for f in luci-app-mentohust/root/www/luci-static/resources/mentohust/*.js; do
+            echo "Checking js: $f"
+            node --check "$f"
+          done
+          python3 -m json.tool luci-app-mentohust/root/usr/share/rpcd/acl.d/luci-app-mentohust.json >/dev/null
+          echo "All static checks passed!"
+
       - name: Build multi-arch packages and opkg feed
         run: |
           set -euo pipefail
           mkdir -p toolchains build feed
-          VER="0.3.1-2"
-          LUCI_VER="1.0.1-1"
-          SRC="mentohust/src"
-          SRCS="$SRC/mentohust.c $SRC/dlfunc.c $SRC/md5.c $SRC/mycheck.c $SRC/myconfig.c $SRC/myfunc.c $SRC/mylog.c $SRC/strnormalize.c $SRC/myini.c $SRC/mystate.c"
+          VER="0.4.0-1"
+          LUCI_VER="1.1.0-1"
 
           TARGETS="
           aarch64_cortex-a53|aarch64|aarch64--musl--stable-2026.08-1|aarch64-buildroot-linux-musl
@@ -43,18 +64,18 @@ jobs:
             URL="https://toolchains.bootlin.com/downloads/releases/toolchains/${FAMILY}/tarballs/${TARNAME}.tar.xz"
             curl -fL --retry 3 -o "toolchains/${TARNAME}.tar.xz" "$URL"
             tar -xf "toolchains/${TARNAME}.tar.xz" -C toolchains
-            CC="toolchains/${TARNAME}/bin/${PREFIX}-gcc"
-            STRIP="toolchains/${TARNAME}/bin/${PREFIX}-strip"
+            CC="$(pwd)/toolchains/${TARNAME}/bin/${PREFIX}-gcc"
+            STRIP="$(pwd)/toolchains/${TARNAME}/bin/${PREFIX}-strip"
             if [ ! -x "$CC" ]; then
               echo "Expected $CC not found; available gcc wrappers:"
               ls -la "toolchains/${TARNAME}/bin/"*-gcc* || true
-              CC="$(find "toolchains/${TARNAME}/bin" -maxdepth 1 \( -type f -o -type l \) -name '*-gcc' ! -name '*.br_real' | head -n 1)"
+              CC="$(find "$(pwd)/toolchains/${TARNAME}/bin" -maxdepth 1 \( -type f -o -type l \) -name '*-gcc' ! -name '*.br_real' | head -n 1)"
               STRIP="${CC%-gcc}-strip"
             fi
             echo "Using CC=$CC STRIP=$STRIP"
             mkdir -p "build/${ARCH}"
-            "$CC" -std=gnu11 -Wall -O2 -DNO_NOTIFY -static-libgcc $SRCS -o "build/${ARCH}/mentohust" -ldl
-            "$STRIP" "build/${ARCH}/mentohust"
+            make -C mentohust clean
+            make -C mentohust CC="$CC" STRIP="$STRIP" OUT="$(pwd)/build/${ARCH}/mentohust"
             python3 scripts/build_feed.py \
               --arch "$ARCH" \
               --bin "build/${ARCH}/mentohust" \

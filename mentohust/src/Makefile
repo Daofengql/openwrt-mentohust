@@ -7,7 +7,7 @@ INC_DIR= $(STAGING_DIR)/usr/include -I$(BUILD_DIR)/libpcap-*/ipkg-install/usr/in
 LINK_DIR= $(STAGING_DIR)/usr/lib -L$(BUILD_DIR)/libpcap-*/ipkg-install/usr/lib
 LIBS ?= -ldl -lpcap
 
-OBJ  = mentohust.o dlfunc.o md5.o mycheck.o myconfig.o myfunc.o mylog.o strnormalize.o myini.o mystate.o
+OBJ  = mentohust.o dlfunc.o md5.o mycheck.o myconfig.o myfunc.o mylog.o strnormalize.o myini.o mystate.o runtime_cfg.o net_ops.o probe.o mtu_probe.o account_pool.o policy.o telemetry.o
 .PHONY: all
 
 all: mentohust

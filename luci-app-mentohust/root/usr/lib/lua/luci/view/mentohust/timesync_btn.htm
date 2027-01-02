@@ -1,0 +1,21 @@
+<%+cbi/valueheader%>
+<input type="button" class="cbi-button cbi-button-action" value="<%:Sync Clock Now%>" onclick="mhSyncClock(this)" />
+<span id="mh_ts_msg" style="margin-left:8px;font-size:12px;"></span>
+<script type="text/javascript">//<![CDATA[
+function mhSyncClock(btn) {
+	var msg = document.getElementById('mh_ts_msg');
+	btn.disabled = true;
+	msg.textContent = '正在校时...';
+	XHR.post('<%=url([[admin]], [[services]], [[mentohust]], [[api_timesync]])%>', { token: '<%=token%>' }, function(x, data) {
+		btn.disabled = false;
+		if (data && data.ok) {
+			msg.style.color = '#15803d';
+			msg.textContent = '校时成功: ' + (data.time || '');
+		} else {
+			msg.style.color = '#dc2626';
+			msg.textContent = '校时失败（请检查网络连通性）';
+		}
+	});
+}
+//]]></script>
+<%+cbi/valuefooter%>

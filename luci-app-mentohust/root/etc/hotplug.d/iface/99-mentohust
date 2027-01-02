@@ -1,0 +1,28 @@
+#!/bin/sh
+# Hotplug trigger: react within ~1s on WAN link/IP change or campus return
+
+[ "$ACTION" = "ifup" ] || [ "$ACTION" = "ifupdate" ] || exit 0
+
+ENABLE="$(uci -q get mentohust.config.enable)"
+[ "$ENABLE" = "1" ] || exit 0
+
+CONF_NIC="$(uci -q get mentohust.config.interface)"
+[ -n "$CONF_NIC" ] || exit 0
+
+MATCH=0
+if [ "$DEVICE" = "$CONF_NIC" ]; then
+	MATCH=1
+elif [ -n "$INTERFACE" ]; then
+	L3_DEV="$(ubus call "network.interface.$INTERFACE" status 2>/dev/null | jsonfilter -e '@.l3_device' -e '@.device' 2>/dev/null | head -n 1)"
+	[ "$L3_DEV" = "$CONF_NIC" ] && MATCH=1
+fi
+[ "$MATCH" = "1" ] || exit 0
+
+PID="$(pgrep -x mentohust 2>/dev/null | head -n 1)"
+if [ -n "$PID" ]; then
+	logger -t mentohust "hotplug 检测到接口 $CONF_NIC ($ACTION)，发送 SIGUSR1 热重连"
+	kill -USR1 "$PID" 2>/dev/null || true
+else
+	logger -t mentohust "hotplug 检测到接口 $CONF_NIC ($ACTION)，拉起 mentohust 服务"
+	/etc/init.d/mentohust start >/dev/null 2>&1 &
+fi

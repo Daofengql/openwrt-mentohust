@@ -1,0 +1,35 @@
+<%+header%>
+<link rel="stylesheet" href="<%=resource%>/mentohust/style.css?v=0.4.0" />
+
+<h2><%:Diagnostics & 24h Quality Report%></h2>
+<div class="cbi-map-descr"><%:Check WAN physical link, gateway loss, direct domestic DoH/204 reachability (bypassing proxy), and generate a sanitized troubleshooting report.%></div>
+
+<div class="mh-card">
+	<div class="mh-header-row">
+		<div class="mh-actions">
+			<input type="button" id="mh_btn_diag" class="cbi-button cbi-button-apply" value="<%:Run Network Diagnostics%>" onclick="mhDiag.runDiag(this)" />
+			<input type="button" id="mh_btn_report" class="cbi-button cbi-button-action" value="<%:Generate Sanitized Report%>" onclick="mhDiag.loadReport(this)" />
+			<input type="button" id="mh_btn_copy" class="cbi-button cbi-button-neutral" value="<%:Copy Report%>" onclick="mhDiag.copyReport(this)" />
+		</div>
+		<span id="mh_diag_hint" class="mh-meta"></span>
+	</div>
+
+	<div id="mh_diag_grid" class="mh-grid" style="display:none;"></div>
+</div>
+
+<div class="mh-card">
+	<div class="mh-header-row">
+		<h3 style="margin:0;"><%:Sanitized Quality & Troubleshooting Report%></h3>
+		<span class="mh-meta"><%:Passwords & tokens stripped, username masked%></span>
+	</div>
+	<pre id="mh_report_box" class="mh-log"><%:Click "Generate Sanitized Report" to load 24h RAM metrics and live probe snapshot.%></pre>
+</div>
+
+<script type="text/javascript">//<![CDATA[
+window.MH_DIAG_CFG = {
+	diagUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_diagnose]])%>',
+	reportUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_report]])%>'
+};
+//]]></script>
+<script type="text/javascript" src="<%=resource%>/mentohust/diagnostics.js?v=0.4.0"></script>
+<%+footer%>

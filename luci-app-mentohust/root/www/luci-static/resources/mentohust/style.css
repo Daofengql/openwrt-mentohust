@@ -1,0 +1,102 @@
+.mh-card {
+	border: 1px solid rgba(128, 128, 128, 0.25);
+	border-radius: 6px;
+	padding: 14px 16px;
+	margin: 12px 0;
+	background: rgba(128, 128, 128, 0.04);
+}
+.mh-header-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+.mh-badge-wrap, .mh-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.mh-badge {
+	display: inline-block;
+	padding: 4px 12px;
+	border-radius: 999px;
+	font-weight: 600;
+	font-size: 13px;
+	color: #fff;
+}
+.mh-badge-online { background: #16a34a; }
+.mh-badge-bypass { background: #0284c7; }
+.mh-badge-warn   { background: #d97706; }
+.mh-badge-error  { background: #dc2626; }
+.mh-badge-muted  { background: #64748b; }
+.mh-meta { font-size: 12px; opacity: 0.78; }
+.mh-alert {
+	padding: 8px 12px;
+	border-radius: 5px;
+	margin: 8px 0 10px 0;
+	font-size: 13px;
+	border-left: 4px solid #2563eb;
+	background: rgba(37, 99, 235, 0.1);
+}
+.mh-alert-warn {
+	border-left-color: #d97706;
+	background: rgba(217, 119, 6, 0.12);
+}
+.mh-alert-err {
+	border-left-color: #dc2626;
+	background: rgba(220, 38, 38, 0.12);
+}
+.mh-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 10px;
+	margin-top: 8px;
+}
+.mh-stat {
+	border: 1px solid rgba(128, 128, 128, 0.2);
+	border-radius: 5px;
+	padding: 8px 10px;
+	background: rgba(128, 128, 128, 0.03);
+}
+.mh-stat-k { font-size: 11px; opacity: 0.72; margin-bottom: 3px; }
+.mh-stat-v { font-size: 13px; font-weight: 600; word-break: break-all; }
+.mh-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.mh-switcher {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid rgba(128, 128, 128, 0.2);
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.mh-table-wrap { overflow-x: auto; }
+.mh-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+.mh-table th, .mh-table td {
+	border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+	padding: 6px 8px;
+	text-align: left;
+}
+.mh-log {
+	margin: 6px 0 0 0;
+	padding: 10px;
+	max-height: 320px;
+	overflow: auto;
+	background: #18181b;
+	color: #e4e4e7;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 12px;
+	line-height: 1.48;
+	border-radius: 5px;
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+.mh-ok { color: #16a34a; font-weight: 600; }
+.mh-bad { color: #dc2626; font-weight: 600; }

@@ -1,0 +1,46 @@
+<%+cbi/valueheader%>
+<input type="file" id="mh_mpf_file" accept=".mpf" style="max-width:240px;" />
+<input type="button" class="cbi-button cbi-button-apply" value="<%:Upload%>" onclick="mhUploadMpf(this)" />
+<span id="mh_mpf_msg" style="margin-left:8px;font-size:12px;"></span>
+<script type="text/javascript">//<![CDATA[
+function mhUploadMpf(btn) {
+	var fi = document.getElementById('mh_mpf_file');
+	var msg = document.getElementById('mh_mpf_msg');
+	if (!fi || !fi.files || !fi.files.length) {
+		msg.textContent = '请先选择 data.mpf 文件';
+		return;
+	}
+	var fd = new FormData();
+	fd.append('token', '<%=token%>');
+	fd.append('mpffile', fi.files[0]);
+	btn.disabled = true;
+	msg.textContent = '正在上传...';
+	var xhr = new XMLHttpRequest();
+	xhr.open('POST', '<%=url([[admin]], [[services]], [[mentohust]], [[api_upload_mpf]])%>', true);
+	xhr.onload = function() {
+		btn.disabled = false;
+		try {
+			var res = JSON.parse(xhr.responseText);
+			if (res.ok) {
+				msg.style.color = '#15803d';
+				msg.textContent = '上传成功: ' + res.path + ' (' + res.size + ' B)';
+				var df = document.querySelector('input[name="cbid.mentohust.config.datafile"]');
+				if (df) df.value = res.path;
+			} else {
+				msg.style.color = '#dc2626';
+				msg.textContent = res.error || '上传失败';
+			}
+		} catch (e) {
+			msg.style.color = '#dc2626';
+			msg.textContent = '上传失败';
+		}
+	};
+	xhr.onerror = function() {
+		btn.disabled = false;
+		msg.style.color = '#dc2626';
+		msg.textContent = '网络错误';
+	};
+	xhr.send(fd);
+}
+//]]></script>
+<%+cbi/valuefooter%>

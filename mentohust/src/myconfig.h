@@ -9,5 +9,6 @@
 #define HUSTMOON_MYCONFIG_H
 
 void initConfig(int argc, char **argv);	/* 初始化配置 */
+int reopenPcap(void);	/* 关闭并重新打开pcap句柄 */
 
 #endif

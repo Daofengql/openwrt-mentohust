@@ -1,0 +1,21 @@
+<%+cbi/valueheader%>
+<input type="button" class="cbi-button cbi-button-action" value="<%:Send Test Notification%>" onclick="mhTestNotify(this)" />
+<span id="mh_nt_msg" style="margin-left:8px;font-size:12px;"></span>
+<script type="text/javascript">//<![CDATA[
+function mhTestNotify(btn) {
+	var msg = document.getElementById('mh_nt_msg');
+	btn.disabled = true;
+	msg.textContent = '正在发送测试通知（请先保存配置）...';
+	XHR.post('<%=url([[admin]], [[services]], [[mentohust]], [[api_test_notify]])%>', { token: '<%=token%>' }, function(x, data) {
+		btn.disabled = false;
+		if (data && data.ok) {
+			msg.style.color = '#15803d';
+			msg.textContent = '测试通知发送成功！';
+		} else {
+			msg.style.color = '#dc2626';
+			msg.textContent = '发送失败（请确认已保存并检查推送地址/网络）';
+		}
+	});
+}
+//]]></script>
+<%+cbi/valuefooter%>

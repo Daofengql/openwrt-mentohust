@@ -4,8 +4,20 @@ msgstr "Content-Type: text/plain; charset=UTF-8\n"
 msgid "MentoHUST"
 msgstr "锐捷认证"
 
-msgid "MentoHUST is a program that supports Ruijie authentication on Windows, Linux and Mac OS (with support for Searle authentication)."
-msgstr "MentoHUST 是一个支持Windows、Linux、Mac OS下锐捷认证的程序（附带支持赛尔认证）"
+msgid "Status & Logs"
+msgstr "状态与日志"
+
+msgid "Account Pool"
+msgstr "账号池"
+
+msgid "Basic & Resilience"
+msgstr "基础与防掉线"
+
+msgid "Anti-Detect & Hooks"
+msgstr "防检测与通知"
+
+msgid "Diagnostics"
+msgstr "诊断与报告"
 
 msgid "RUNNING"
 msgstr "运行中"
@@ -16,8 +28,98 @@ msgstr "未运行"
 msgid "Collecting data..."
 msgstr "获取数据中..."
 
+msgid "Live authentication dashboard, account switcher, server prompts, and syslog stream."
+msgstr "实时认证状态仪表盘、多账号快速切换、服务器提示与日志流。"
+
+msgid "Hot Reconnect"
+msgstr "热重连"
+
+msgid "Restart Service"
+msgstr "重启服务"
+
+msgid "Active Account"
+msgstr "当前生效账号"
+
+msgid "Online Uptime"
+msgstr "本次在线时长"
+
+msgid "WAN Interface / IP"
+msgstr "出口网卡 / IP"
+
+msgid "WAN MTU"
+msgstr "出口网卡 MTU"
+
+msgid "Account MTU"
+msgstr "账号 MTU"
+
+msgid "Auto Path MTU Discovery (Per-Account)"
+msgstr "自动探测路径 MTU（按账号自适应）"
+
+msgid "Automatically probes real Path MTU (DF-bit ICMP + RFC 1191 + binary search) after auth/switch to prevent 2.2s SSL stalls and high packet loss caused by per-account/MAC MTU mismatch (e.g. 1492/1480). Restores 1500 in no-auth home networks."
+msgstr "认证上线或切换账号后自动执行 DF-bit + RFC 1191 + 二分搜索探测真实路径 MTU 并下发网卡，避免不同账号/MAC 路由策略差异（如 1492/1480）导致的 2.2s SSL 握手卡顿与高丢包；在免认证家用网络下自动恢复 1500。"
+
+msgid "MTU Probe Target"
+msgstr "MTU 探测主机"
+
+msgid "Primary host for DF-bit Path MTU probing (falls back to 223.6.6.6 / 1.12.12.12 / 120.53.53.53)."
+msgstr "优先用于路径 MTU 探测的主机（不可达时自动回退 223.6.6.6 / 1.12.12.12 / 120.53.53.53）。"
+
+msgid "Auto fw4 TCP MSS Clamping"
+msgstr "自动开启 fw4 TCP MSS 钳制"
+
+msgid "Automatically adds a dynamic fw4/nftables MSS clamping rule when applied WAN MTU is below 1500."
+msgstr "当出口网卡 MTU 小于 1500 时，自动写入 OpenWrt 24.10 fw4/nftables 动态 MSS 钳制规则，确保局域网设备同步生效。"
+
+msgid "Probe & Apply MTU Now"
+msgstr "立即探测并应用 MTU"
+
+msgid "Local / Server MAC"
+msgstr "本机 / 认证服务器 MAC"
+
+msgid "Last Connectivity Probe"
+msgstr "最近外网连通性探测"
+
+msgid "Reauth / Switch / Reset"
+msgstr "重连 / 切号 / 软重置"
+
+msgid "Quick Switch Account"
+msgstr "快捷切换账号"
+
+msgid "Switch Now"
+msgstr "立即切换"
+
+msgid "Account Pool Status"
+msgstr "账号池运行状态"
+
+msgid "Auto-failover order & cooldowns"
+msgstr "按优先级自动故障转移与冷却状态"
+
+msgid "Live Logs"
+msgstr "实时日志"
+
+msgid "All Logs"
+msgstr "全部日志"
+
+msgid "Warnings & Errors Only"
+msgstr "仅警告与错误"
+
+msgid "Refresh Logs"
+msgstr "刷新日志"
+
+msgid "Configure unlimited campus accounts with priority failover, per-account MAC binding, and optional time schedules."
+msgstr "支持配置任意数量校园网账号，支持优先级故障转移、独立 MAC 绑定及分时段自动切换。"
+
+msgid "Accounts"
+msgstr "账号列表"
+
 msgid "Enable"
 msgstr "启用"
+
+msgid "Priority"
+msgstr "优先级"
+
+msgid "Label"
+msgstr "备注"
 
 msgid "Username"
 msgstr "用户名"
@@ -25,44 +127,65 @@ msgstr "用户名"
 msgid "Password"
 msgstr "密码"
 
+msgid "Bound MAC"
+msgstr "绑定 MAC"
+
+msgid "Active Window"
+msgstr "适用时段"
+
+msgid "Failover & Anti-Kick Policy"
+msgstr "故障转移与防顶号策略"
+
+msgid "On Kicked / Multi-Login Conflict"
+msgstr "被顶号 / 多端冲突策略"
+
+msgid "Switch to next idle account (Recommended)"
+msgstr "自动切换至下一个空闲账号（推荐）"
+
+msgid "Cooldown before reconnecting (Avoid tug-of-war)"
+msgstr "退让冷却后再重连（避免互踢锁号）"
+
+msgid "Reconnect immediately"
+msgstr "立即重连"
+
+msgid "Kick Cooldown (Seconds)"
+msgstr "被顶号冷却时长（秒）"
+
+msgid "Failover Failure Threshold"
+msgstr "故障切号连续失败阈值"
+
+msgid "Consecutive failures before rotating to next account in pool."
+msgstr "同一账号连续认证失败达到此次数后，自动切换至账号池中下一个可用账号。"
+
+msgid "Failed Account Cooldown (Seconds)"
+msgstr "故障账号冷却时长（秒）"
+
+msgid "Cooldown before retrying a soft-failed account."
+msgstr "软失败账号进入冷却的时长，冷却结束后将重新参与轮换。"
+
+msgid "Core 802.1X authentication parameters, travel no-auth bypass, drop detection, and curfew scheduling."
+msgstr "核心 802.1X 认证参数、免认证环境直通待机、掉线检测与熄灯休眠策略。"
+
+msgid "Basic 802.1X"
+msgstr "基础 802.1X"
+
+msgid "Drop Detection & Travel Bypass"
+msgstr "掉线检测与免认证直通"
+
+msgid "Schedule & Link Recovery"
+msgstr "定时休眠与链路恢复"
+
 msgid "Network interface"
 msgstr "网络接口"
 
-msgid "IP address"
-msgstr "IP 地址"
+msgid "Fallback Username"
+msgstr "兼容单账号用户名"
 
-msgid "Leave blank or set 0.0.0.0 to use local IP (DHCP)"
-msgstr "留空或设置 0.0.0.0 则使用本机 IP（DHCP）"
+msgid "Used only when no enabled account exists in Account Pool."
+msgstr "仅在「账号池」中未配置任何启用账号时作为兜底使用。"
 
-msgid "Gateway"
-msgstr "网关"
-
-msgid "Subnet Mask"
-msgstr "子网掩码"
-
-msgid "DNS"
-msgstr "DNS"
-
-msgid "Ping Host"
-msgstr "Ping 主机"
-
-msgid "Ping host for drop detection, 0.0.0.0 to turn off this feature."
-msgstr "Ping 主机，用于掉线检测，0.0.0.0 表示禁用该功能"
-
-msgid "Authentication Timeout (Seconds)"
-msgstr "认证超时（秒）"
-
-msgid "Response Interval (Seconds)"
-msgstr "响应间隔（秒）"
-
-msgid "Await Failure(Seconds)"
-msgstr "失败等待（秒）"
-
-msgid "Allow Failure Count"
-msgstr "允许失败次数"
-
-msgid "Default 0, indicating no limit."
-msgstr "默认 0，表示无限制"
+msgid "Fallback Password"
+msgstr "兼容单账号密码"
 
 msgid "Multicast Address"
 msgstr "组播地址"
@@ -94,11 +217,269 @@ msgstr "认证前"
 msgid "DHCP Script"
 msgstr "DHCP 脚本"
 
-msgid "Default udhcpc -i"
-msgstr "默认 udhcpc -i"
+msgid "Default udhcpc (auto-reuses OpenWrt netifd)."
+msgstr "默认 udhcpc（OpenWrt 下自动复用 netifd）。"
 
 msgid "Client Version Number"
 msgstr "客户端版本号"
 
-msgid "Default 0.00，indicating compatibility with xrgsu"
-msgstr "默认 0.00，表示兼容 xrgsu"
+msgid "Default 0.00, indicating compatibility with xrgsu."
+msgstr "默认 0.00 表示兼容 xrgsu，常见锐捷校园网可填 5.00。"
+
+msgid "Custom Data File (data.mpf)"
+msgstr "自定义数据文件（data.mpf）"
+
+msgid "Upload data.mpf"
+msgstr "上传 data.mpf"
+
+msgid "Upload"
+msgstr "上传"
+
+msgid "IP address"
+msgstr "IP 地址"
+
+msgid "Leave blank or set 0.0.0.0 to use local IP (DHCP)"
+msgstr "留空或设置 0.0.0.0 则使用本机 IP（DHCP）"
+
+msgid "Subnet Mask"
+msgstr "子网掩码"
+
+msgid "Gateway"
+msgstr "网关"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "Authentication Timeout (Seconds)"
+msgstr "认证超时（秒）"
+
+msgid "Response Interval (Seconds)"
+msgstr "响应间隔（秒）"
+
+msgid "Await Failure(Seconds)"
+msgstr "失败等待（秒）"
+
+msgid "Allow Failure Count"
+msgstr "允许失败次数"
+
+msgid "Default 0, indicating no limit."
+msgstr "默认 0，表示无限制。"
+
+msgid "Auto-Bypass in No-Auth Networks"
+msgstr "免认证环境自动直通待机"
+
+msgid "When used at home/hotel/hotspot where WAN is already online without 802.1X, enter silent standby (no EAPOL spam, no MAC changes, no link reset)."
+msgstr "路由器带回家庭/酒店/热点等无需 802.1X 认证的环境时，若外网已连通则自动静默待机：不刷认证包、不改 MAC、不触发网口重置；回到校园网后自动唤醒。"
+
+msgid "Drop Detection Mode"
+msgstr "掉线探测模式"
+
+msgid "Auto (HTTP 204 Captive Portal + TCP 443 fallback)"
+msgstr "自动（HTTP 204 劫持检测 + TCP 443 回退）"
+
+msgid "HTTP 204 Captive Portal Only"
+msgstr "仅 HTTP 204 Captive Portal 检测"
+
+msgid "TCP Port Connect Only"
+msgstr "仅 TCP 端口探测"
+
+msgid "ICMP Ping Only"
+msgstr "仅 ICMP Ping 探测"
+
+msgid "Disabled"
+msgstr "禁用"
+
+msgid "Bind Probe to WAN Interface"
+msgstr "探测绑定 WAN 网卡（绕开代理）"
+
+msgid "Uses SO_BINDTODEVICE to bypass local transparent proxies (OpenClash/Mihomo) for accurate campus probing."
+msgstr "使用 SO_BINDTODEVICE 强制探测包从出口物理网卡直连发出，避免 OpenClash/Mihomo 等透明代理造成假在线。"
+
+msgid "Probe Targets"
+msgstr "探测目标列表"
+
+msgid "Comma-separated HTTP 204 URLs and ip:port endpoints."
+msgstr "逗号分隔的 HTTP 204 URL 与 ip:port 地址。"
+
+msgid "ICMP Ping Host"
+msgstr "ICMP Ping 主机"
+
+msgid "Used when Drop Detection Mode is ICMP (0.0.0.0 defaults to 223.6.6.6)."
+msgstr "仅在掉线探测模式为 ICMP 时使用（0.0.0.0 默认探测 223.6.6.6）。"
+
+msgid "Probe Interval (Seconds)"
+msgstr "探测周期（秒）"
+
+msgid "Probe Failure Threshold"
+msgstr "连续失败判定掉线次数"
+
+msgid "Exponential Backoff Retry"
+msgstr "指数退避重连"
+
+msgid "Gradually increases retry interval during outages to protect syslog and prevent account lockout."
+msgstr "断网或认证连续失败时逐步拉长重试间隔，避免刷爆日志或触发校园网封号。"
+
+msgid "Max Backoff Interval (Seconds)"
+msgstr "最大退避间隔（秒）"
+
+msgid "Curfew Sleep Window"
+msgstr "熄灯定时休眠窗口"
+
+msgid "Pause authentication during campus curfew (e.g. 23:30-06:00) and auto-wake at end time. Leave blank to disable."
+msgstr "在校园网熄灯断网时段（如 23:30-06:00）暂停认证，结束时准点自动唤醒重连；留空则禁用。"
+
+msgid "Daily Scheduled Re-Auth"
+msgstr "每日定时刷新认证"
+
+msgid "Optional daily refresh time (HH:MM, e.g. 06:01). Leave blank to disable."
+msgstr "可选的每日定时重认证时间（HH:MM，如 06:01）；留空则禁用。"
+
+msgid "Auto WAN Soft-Reset (Virtual Replug)"
+msgstr "僵死链路自动软重置（虚拟拔插网线）"
+
+msgid "Executes ip link down/up when 802.1X switch port hangs with zero responses. Automatically skipped if network is online."
+msgstr "当墙口/交换机僵死导致 802.1X 持续无响应时，自动执行一次限频保护的 ip link down/up；外网已通时自动跳过，不会误断家用网络。"
+
+msgid "Soft-Reset Timeout Rounds"
+msgstr "触发软重置的连续超时轮数"
+
+msgid "Soft-Reset Min Interval (Seconds)"
+msgstr "软重置最小冷却间隔（秒）"
+
+msgid "Optional OpenWrt 24.10 fw4 network hygiene helpers, HTTP clock sync, push notifications, and custom lifecycle hooks."
+msgstr "可选的 OpenWrt 24.10 fw4 防检测网络辅助、HTTP 校时、消息推送及自定义生命周期钩子。"
+
+msgid "Anti-Detect & Clock"
+msgstr "防检测与校时"
+
+msgid "Push Notifications"
+msgstr "消息推送"
+
+msgid "Custom Event Hooks"
+msgstr "自定义事件钩子"
+
+msgid "Fix Outgoing TTL=64 & IPv6 Hop-Limit=64"
+msgstr "固定出口 IPv4 TTL=64 与 IPv6 Hop-Limit=64"
+
+msgid "Writes a native OpenWrt fw4/nftables mangle rule (with iptables fallback) for the WAN interface."
+msgstr "为出口网卡自动生成 OpenWrt 24.10 原生 fw4/nftables mangle 规则（兼容旧版 iptables）。"
+
+msgid "Spoof WAN DHCP Hostname & VendorID"
+msgstr "伪装 WAN DHCP 主机名与 VendorID"
+
+msgid "Replaces default 'OpenWrt' DHCP hostname on WAN with a standard desktop identity."
+msgstr "替换 OpenWrt WAN 口默认发送的 OpenWrt 主机名，伪装为普通桌面主机。"
+
+msgid "DHCP Hostname"
+msgstr "DHCP 主机名"
+
+msgid "DHCP VendorID (Option 60)"
+msgstr "DHCP VendorID（Option 60）"
+
+msgid "HTTP Fallback Clock Sync"
+msgstr "HTTP 辅助校时（防封 UDP 123）"
+
+msgid "Syncs router clock from HTTP Date headers after auth/bypass if system year is invalid (fixes blocked UDP 123 NTP)."
+msgstr "认证上线或免认证待机后，如检测到系统时间异常，自动通过国内 HTTP 响应头 Date 校准时钟，解决封 UDP 123 导致定时与 HTTPS 失效。"
+
+msgid "Sync Clock Now"
+msgstr "立即执行 HTTP 校时"
+
+msgid "Enable Push Notifications"
+msgstr "启用消息推送"
+
+msgid "Notification Provider"
+msgstr "推送渠道"
+
+msgid "Feishu / Lark Webhook"
+msgstr "飞书 Webhook"
+
+msgid "DingTalk Webhook"
+msgstr "钉钉 Webhook"
+
+msgid "ServerChan"
+msgstr "Server酱"
+
+msgid "Custom JSON Webhook"
+msgstr "自定义 JSON Webhook"
+
+msgid "Push URL / Key"
+msgstr "推送地址 / Key"
+
+msgid "Bark URL (https://api.day.app/KEY), Feishu/DingTalk webhook URL, ServerChan SendKey, or Telegram Bot Token."
+msgstr "填写 Bark 地址（https://api.day.app/KEY）、飞书/钉钉 Webhook 地址、Server酱 SendKey 或 Telegram Bot Token。"
+
+msgid "Extra Token / Chat ID"
+msgstr "附加 Token / Chat ID"
+
+msgid "Telegram Chat ID, or optional Bearer token for Custom Webhook."
+msgstr "Telegram 填写 Chat ID；自定义 Webhook 可选填 Bearer Token。"
+
+msgid "Trigger Events"
+msgstr "触发推送的事件"
+
+msgid "Auth Success"
+msgstr "认证上线"
+
+msgid "Offline / Reauth"
+msgstr "掉线重连"
+
+msgid "Account Switch"
+msgstr "账号切换"
+
+msgid "Kicked / Multi-Login"
+msgstr "被顶号 / 踢下线"
+
+msgid "Auth Failure"
+msgstr "认证失败"
+
+msgid "WAN Soft-Reset"
+msgstr "网口软重置"
+
+msgid "Entered No-Auth Bypass"
+msgstr "进入免认证直通"
+
+msgid "Curfew Sleep / Wake"
+msgstr "定时休眠 / 唤醒"
+
+msgid "Test Notification"
+msgstr "测试通知"
+
+msgid "Send Test Notification"
+msgstr "发送测试通知"
+
+msgid "On Auth Success Command"
+msgstr "认证成功后执行命令"
+
+msgid "Executed asynchronously after 802.1X succeeds (e.g. ePortal secondary login or DDNS refresh). Receives MH_NIC, MH_IP, MH_ACCOUNT_LABEL."
+msgstr "802.1X 认证成功后异步执行（可用于 Web ePortal 二次认证、刷新 DDNS 等），可读取环境变量 MH_NIC、MH_IP、MH_ACCOUNT_LABEL。"
+
+msgid "On Offline / Kicked Command"
+msgstr "掉线 / 被踢时执行命令"
+
+msgid "On Account Switch Command"
+msgstr "切换账号后执行命令"
+
+msgid "Diagnostics & 24h Quality Report"
+msgstr "校园网诊断与 24 小时质量报告"
+
+msgid "Check WAN physical link, gateway loss, direct domestic DoH/204 reachability (bypassing proxy), and generate a sanitized troubleshooting report."
+msgstr "一键检测物理链路速率、网关丢包、绕开代理直连国内 204/DoH 443 连通性，并生成脱敏排障报告。"
+
+msgid "Run Network Diagnostics"
+msgstr "运行一键网络诊断"
+
+msgid "Generate Sanitized Report"
+msgstr "生成脱敏质量报告"
+
+msgid "Copy Report"
+msgstr "复制报告"
+
+msgid "Sanitized Quality & Troubleshooting Report"
+msgstr "脱敏排障与质量报告"
+
+msgid "Passwords & tokens stripped, username masked"
+msgstr "已自动去除密码/令牌并对用户名脱敏"
+
+msgid "Click \"Generate Sanitized Report\" to load 24h RAM metrics and live probe snapshot."
+msgstr "点击上方「生成脱敏质量报告」加载最近 24 小时内存统计与实时探测快照。"

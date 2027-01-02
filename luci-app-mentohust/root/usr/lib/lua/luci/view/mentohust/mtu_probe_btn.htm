@@ -1,0 +1,24 @@
+<%+cbi/valueheader%>
+<input type="button" class="cbi-button cbi-button-action" value="<%:Probe & Apply MTU Now%>" onclick="mhProbeMtu(this)" />
+<span id="mh_mtu_msg" style="margin-left:8px;font-size:12px;"></span>
+<script type="text/javascript">//<![CDATA[
+function mhProbeMtu(btn) {
+	var msg = document.getElementById('mh_mtu_msg');
+	btn.disabled = true;
+	msg.style.color = '';
+	msg.textContent = '正在执行 DF-bit 路径 MTU 探测（约 1 秒）...';
+	XHR.post('<%=url([[admin]], [[services]], [[mentohust]], [[api_probe_mtu]])%>', { token: '<%=token%>' }, function(x, data) {
+		btn.disabled = false;
+		if (data && data.ok) {
+			msg.style.color = '#15803d';
+			msg.textContent = '探测成功：' + (data.nic || '') + ' MTU 已设为 ' + data.applied_mtu +
+				'（目标 ' + (data.target || '-') + '，耗时 ' + (data.ms || 0) + 'ms）';
+		} else {
+			msg.style.color = '#dc2626';
+			msg.textContent = '探测失败：' + ((data && data.error) ? data.error : 'ICMP 可能不可达') +
+				'，保持当前 MTU=' + ((data && data.applied_mtu) ? data.applied_mtu : '-');
+		}
+	});
+}
+//]]></script>
+<%+cbi/valuefooter%>

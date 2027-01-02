@@ -1,5 +1,5 @@
 <%+header%>
-<link rel="stylesheet" href="<%=resource%>/mentohust/style.css?v=0.4.0" />
+<link rel="stylesheet" href="<%=resource%>/mentohust/style.css?v=0.5.0" />
 
 <h2><%:MentoHUST%></h2>
 <div class="cbi-map-descr"><%:Live authentication dashboard, account switcher, server prompts, and syslog stream.%></div>
@@ -17,6 +17,8 @@
 	</div>
 
 	<div id="mh_server_alert" class="mh-alert" style="display:none;"></div>
+	<div id="mh_link_alert" class="mh-alert mh-alert-warn" style="display:none;"></div>
+	<div id="mh_portal_alert" class="mh-alert mh-alert-warn" style="display:none;"></div>
 
 	<div class="mh-grid">
 		<div class="mh-stat"><div class="mh-stat-k"><%:Active Account%></div><div id="mh_acc" class="mh-stat-v">-</div></div>
@@ -25,6 +27,7 @@
 		<div class="mh-stat"><div class="mh-stat-k"><%:WAN MTU%></div><div id="mh_mtu" class="mh-stat-v">-</div></div>
 		<div class="mh-stat"><div class="mh-stat-k"><%:Local / Server MAC%></div><div id="mh_macs" class="mh-stat-v mh-mono">-</div></div>
 		<div class="mh-stat"><div class="mh-stat-k"><%:Last Connectivity Probe%></div><div id="mh_probe" class="mh-stat-v">-</div></div>
+		<div class="mh-stat"><div class="mh-stat-k"><%:Outlet QoS (Avg RTT / Loss)%></div><div id="mh_qos" class="mh-stat-v">-</div></div>
 		<div class="mh-stat"><div class="mh-stat-k"><%:Reauth / Switch / Reset%></div><div id="mh_counters" class="mh-stat-v">-</div></div>
 	</div>
 
@@ -67,5 +70,5 @@ window.MH_CFG = {
 	switchUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_switch]])%>'
 };
 //]]></script>
-<script type="text/javascript" src="<%=resource%>/mentohust/dashboard.js?v=0.4.0"></script>
+<script type="text/javascript" src="<%=resource%>/mentohust/dashboard.js?v=0.5.0"></script>
 <%+footer%>

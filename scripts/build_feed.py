@@ -7,13 +7,14 @@ import hashlib
 import html
 import io
 import json
+import os
 import struct
 import tarfile
 import time
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
-NOW = int(time.time())
+NOW = int(os.environ.get("SOURCE_DATE_EPOCH", "1767366000"))
 FEED_DOMAIN = "https://openwrt-mentohust.pages.dev"
 
 
@@ -225,9 +226,9 @@ def build_arch(arch: str, bin_path: Path, out_root: Path, version: str, luci_ver
         f"Section: net\n"
         f"Architecture: {arch}\n"
         f"Installed-Size: {len(bin_data)}\n"
-        f"Description: A Ruijie Client Daemon (v0.4.0 modular build with multi-account pool,\n"
-        f" per-account MAC binding, no-auth travel bypass, bound HTTP 204/TCP drop detection,\n"
-        f" curfew scheduling, backoff retry, soft-reset, JSON state and event hooks).\n"
+        f"Description: A Ruijie Client Daemon (v0.5.0 modular build with N-account pool,\n"
+        f" QoS failover, MAC/MTU auto-probing, travel no-auth bypass, link health monitor,\n"
+        f" bound HTTP 204/TCP drop detection, curfew sleep, backoff, soft-reset and hooks).\n"
     )
     mh_name = f"mentohust_{version}_{arch}.ipk"
     mh_bytes = make_ipk(
@@ -262,8 +263,9 @@ def build_arch(arch: str, bin_path: Path, out_root: Path, version: str, luci_ver
         f"Maintainer: Daofengql\n"
         f"Architecture: all\n"
         f"Installed-Size: {luci_size}\n"
-        f"Description: LuCI support for MentoHUST (Modular multi-tab UI with live dashboard,\n"
-        f" unlimited account pool, travel bypass, fw4 TTL/DHCP hygiene, notifications, hooks and diagnostics).\n"
+        f"Description: LuCI support for MentoHUST (Modular 6-tab UI with live dashboard,\n"
+        f" N-account pool, QoS failover, Web Portal auth, IPv6/proxy sync, fw4 TTL/NTP/MSS,\n"
+        f" DoH block matrix diagnostics and config backup/restore).\n"
     )
     luci_postinst_pkg = (
         b'[ -n "${IPKG_INSTROOT}" ] || {\n'
@@ -412,7 +414,7 @@ a:hover{{text-decoration:underline}}
 </head>
 <body>
 <h1>OpenWrt MentoHUST opkg Feed</h1>
-<p class="sub">v0.4.0 Modular Edition: Unlimited Account Pool + Per-Account MAC + Travel No-Auth Bypass + Bound HTTP 204/TCP Drop Detection + fw4 Hygiene + Notifications & Diagnostics</p>
+<p class="sub">v0.5.0 Modular Edition: N-Account Pool + QoS Failover + Per-Account MAC &amp; DF-bit Path MTU + Travel No-Auth Bypass + Web Portal + IPv6/Proxy Sync + fw4 TTL/NTP/MSS + DoH Diagnostics</p>
 {''.join(sections)}
 <footer><p class="sub">Source: <a href="https://github.com/Daofengql/openwrt-mentohust">github.com/Daofengql/openwrt-mentohust</a></p></footer>
 </body>
@@ -426,8 +428,8 @@ def main():
     ap.add_argument("--arch", default="aarch64_cortex-a53")
     ap.add_argument("--bin", dest="bin_path", required=True)
     ap.add_argument("--out", default="feed")
-    ap.add_argument("--version", default="0.4.0-1")
-    ap.add_argument("--luci-version", default="1.1.0-1")
+    ap.add_argument("--version", default="0.5.0-1")
+    ap.add_argument("--luci-version", default="1.2.0-1")
     args = ap.parse_args()
 
     out_root = Path(args.out).resolve()

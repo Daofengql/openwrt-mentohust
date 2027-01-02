@@ -1,5 +1,5 @@
 <%+header%>
-<link rel="stylesheet" href="<%=resource%>/mentohust/style.css?v=0.4.0" />
+<link rel="stylesheet" href="<%=resource%>/mentohust/style.css?v=0.5.0" />
 
 <h2><%:Diagnostics & 24h Quality Report%></h2>
 <div class="cbi-map-descr"><%:Check WAN physical link, gateway loss, direct domestic DoH/204 reachability (bypassing proxy), and generate a sanitized troubleshooting report.%></div>
@@ -10,10 +10,12 @@
 			<input type="button" id="mh_btn_diag" class="cbi-button cbi-button-apply" value="<%:Run Network Diagnostics%>" onclick="mhDiag.runDiag(this)" />
 			<input type="button" id="mh_btn_report" class="cbi-button cbi-button-action" value="<%:Generate Sanitized Report%>" onclick="mhDiag.loadReport(this)" />
 			<input type="button" id="mh_btn_copy" class="cbi-button cbi-button-neutral" value="<%:Copy Report%>" onclick="mhDiag.copyReport(this)" />
+			<a class="cbi-button cbi-button-neutral" href="<%=url([[admin]], [[services]], [[mentohust]], [[api_download_report]])%>"><%:Download .txt Report%></a>
 		</div>
 		<span id="mh_diag_hint" class="mh-meta"></span>
 	</div>
 
+	<div id="mh_diag_link_warn" class="mh-alert mh-alert-warn" style="display:none;"></div>
 	<div id="mh_diag_grid" class="mh-grid" style="display:none;"></div>
 </div>
 
@@ -31,5 +33,5 @@ window.MH_DIAG_CFG = {
 	reportUrl: '<%=url([[admin]], [[services]], [[mentohust]], [[api_report]])%>'
 };
 //]]></script>
-<script type="text/javascript" src="<%=resource%>/mentohust/diagnostics.js?v=0.4.0"></script>
+<script type="text/javascript" src="<%=resource%>/mentohust/diagnostics.js?v=0.5.0"></script>
 <%+footer%>

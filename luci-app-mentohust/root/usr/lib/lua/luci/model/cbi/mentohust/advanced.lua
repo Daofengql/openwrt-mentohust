@@ -5,13 +5,19 @@ m = Map("mentohust", translate("Anti-Detect & Hooks"),
 
 s = m:section(NamedSection, "config", "mentohust")
 s.addremove = false
-s:tab("hygiene", translate("Anti-Detect & Clock"))
+s:tab("hygiene", translate("Anti-Detect, MTU & Clock"))
 s:tab("notify", translate("Push Notifications"))
 s:tab("hooks", translate("Custom Event Hooks"))
+s:tab("backup", translate("Config Backup / Restore"))
 
--- Tab 1: Anti-Detect & Clock
+-- Tab 1: Anti-Detect, MTU & Clock
 o = s:taboption("hygiene", Flag, "anti_detect_ttl", translate("Fix Outgoing TTL=64 & IPv6 Hop-Limit=64"))
 o.description = translate("Writes a native OpenWrt fw4/nftables mangle rule (with iptables fallback) for the WAN interface.")
+o.default = "0"
+o.rmempty = false
+
+o = s:taboption("hygiene", Flag, "ntp_intercept_enable", translate("Transparently Redirect LAN NTP (UDP 123) to Router"))
+o.description = translate("Redirects all LAN UDP 123 NTP traffic to router sysntpd via fw4 dstnat (enables LAN time sync when campus blocks UDP 123 and eliminates clock-skew multi-device fingerprints).")
 o.default = "0"
 o.rmempty = false
 
@@ -22,6 +28,10 @@ o.rmempty = false
 
 o = s:taboption("hygiene", Value, "dhcp_spoof_hostname", translate("DHCP Hostname"))
 o.default = "DESKTOP-WIN11PC"
+o:depends("dhcp_spoof_enable", "1")
+
+o = s:taboption("hygiene", DummyValue, "_rand_host", translate("Randomize Hostname"))
+o.template = "mentohust/hostname_rand"
 o:depends("dhcp_spoof_enable", "1")
 
 o = s:taboption("hygiene", Value, "dhcp_spoof_vendorid", translate("DHCP VendorID (Option 60)"))
@@ -88,6 +98,7 @@ o:value("auth_fail", translate("Auth Failure"))
 o:value("soft_reset", translate("WAN Soft-Reset"))
 o:value("bypass", translate("Entered No-Auth Bypass"))
 o:value("sleep", translate("Curfew Sleep / Wake"))
+o:value("link_warn", translate("Physical Link Anomaly"))
 
 o = s:taboption("notify", DummyValue, "_notify_test", translate("Test Notification"))
 o.template = "mentohust/notify_test"
@@ -105,5 +116,9 @@ o.rmempty = true
 o = s:taboption("hooks", Value, "hook_account_switch", translate("On Account Switch Command"))
 o.placeholder = ""
 o.rmempty = true
+
+-- Tab 4: Backup & Restore
+o = s:taboption("backup", DummyValue, "_backup_restore", translate("Backup & Restore"))
+o.template = "mentohust/backup_restore"
 
 return m

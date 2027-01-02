@@ -20,7 +20,7 @@
 extern char nic[];
 extern u_int32_t pingHost;
 
-static ProbeSnapshot g_snap = { PROBE_RES_OK, -1, "", 0 };
+static ProbeSnapshot g_snap = { PROBE_RES_OK, -1, "", "", 0 };
 
 void probe_get_snapshot(ProbeSnapshot *out)
 {
@@ -87,7 +87,8 @@ static int tcp_probe_one(const char *host_ip, uint16_t port, int timeout_ms, int
 	return PROBE_RES_FAIL;
 }
 
-static int http204_probe_one(const char *url, int timeout_ms, int *rtt_ms, int *http_code_out)
+static int http204_probe_one(const char *url, int timeout_ms, int *rtt_ms, int *http_code_out,
+                             char *location_out, size_t location_sz)
 {
 	char host[128] = "", path[192] = "/";
 	int port = 80, sock, flags, rc, so_err = 0, http_code = 0;
@@ -95,11 +96,12 @@ static int http204_probe_one(const char *url, int timeout_ms, int *rtt_ms, int *
 	struct sockaddr_in addr;
 	socklen_t slen = sizeof(so_err);
 	struct pollfd pfd;
-	char req[512], resp[512];
+	char req[512], resp[1024];
 	ssize_t n;
 	unsigned long long t0 = rt_mono_ms();
 
 	if (http_code_out) *http_code_out = 0;
+	if (location_out && location_sz > 0) location_out[0] = '\0';
 	if (strncmp(url, "http://", 7) != 0)
 		return PROBE_RES_FAIL;
 	p = url + 7;
@@ -194,8 +196,27 @@ static int http204_probe_one(const char *url, int timeout_ms, int *rtt_ms, int *
 	if (http_code == 204)
 		return PROBE_RES_OK;
 	if (http_code == 200 || http_code == 301 || http_code == 302 ||
-	    http_code == 303 || http_code == 307 || http_code == 308)
+	    http_code == 303 || http_code == 307 || http_code == 308) {
+		if (location_out && location_sz > 0) {
+			const char *loc = strcasestr(resp, "\nLocation:");
+			if (loc) {
+				const char *eol;
+				size_t len;
+				loc += 10;
+				while (*loc == ' ' || *loc == '\t')
+					loc++;
+				eol = loc;
+				while (*eol && *eol != '\r' && *eol != '\n')
+					eol++;
+				len = (size_t)(eol - loc);
+				if (len >= location_sz)
+					len = location_sz - 1;
+				memcpy(location_out, loc, len);
+				location_out[len] = '\0';
+			}
+		}
 		return PROBE_RES_PORTAL;
+	}
 	return PROBE_RES_FAIL;
 }
 
@@ -303,34 +324,41 @@ int probe_check_online(void)
 	if (mode == PROBE_MODE_AUTO || mode == PROBE_MODE_HTTP204) {
 		int saw_portal = 0, portal_code = 0;
 		char portal_target[160] = "";
+		char portal_loc[256] = "";
 		for (i = 0; i < ntargets; i++) {
 			int code = 0, r;
+			char loc[256] = "";
 			if (strncmp(targets[i], "http://", 7) != 0)
 				continue;
-			r = http204_probe_one(targets[i], 2000, &rtt, &code);
+			r = http204_probe_one(targets[i], 2000, &rtt, &code, loc, sizeof(loc));
 			if (r == PROBE_RES_OK) {
 				g_snap.last_result = PROBE_RES_OK;
 				g_snap.last_rtt_ms = rtt;
+				g_snap.portal_url[0] = '\0';
 				snprintf(g_snap.last_target, sizeof(g_snap.last_target), "%s", targets[i]);
 				return PROBE_RES_OK;
 			}
 			if (r == PROBE_RES_PORTAL) {
 				saw_portal = 1;
 				portal_code = code;
-				snprintf(portal_target, sizeof(portal_target), "%s", targets[i]);
+				rt_copy_str(portal_target, sizeof(portal_target), targets[i]);
+				if (loc[0])
+					rt_copy_str(portal_loc, sizeof(portal_loc), loc);
 			}
 		}
 		if (saw_portal) {
-			mh_log(MH_LOG_WARN, "检测到 HTTP Captive Portal 劫持 (%s 返回 HTTP %d)，判定已掉线",
-				portal_target, portal_code);
+			mh_log(MH_LOG_WARN, "检测到 HTTP Captive Portal 劫持 (%s 返回 HTTP %d%s%s)，判定已掉线",
+				portal_target, portal_code, portal_loc[0] ? " -> " : "", portal_loc);
 			g_snap.last_result = PROBE_RES_PORTAL;
 			g_snap.last_rtt_ms = rtt;
+			rt_copy_str(g_snap.portal_url, sizeof(g_snap.portal_url), portal_loc);
 			snprintf(g_snap.last_target, sizeof(g_snap.last_target), "%.140s (HTTP %d)", portal_target, portal_code);
 			return PROBE_RES_PORTAL;
 		}
 		if (mode == PROBE_MODE_HTTP204) {
 			g_snap.last_result = PROBE_RES_FAIL;
 			g_snap.last_rtt_ms = -1;
+			g_snap.portal_url[0] = '\0';
 			snprintf(g_snap.last_target, sizeof(g_snap.last_target), "http204-all-failed");
 			return PROBE_RES_FAIL;
 		}

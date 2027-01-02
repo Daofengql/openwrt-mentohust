@@ -8,13 +8,23 @@ LIBDIR="/usr/lib/mentohust"
 
 config_load mentohust
 
-# 1. HTTP fallback clock sync & Path MTU discovery/apply on auth_success / bypass
+# 1. Secondary Web Portal auth, HTTP clock sync, Path MTU, IPv6 renew & proxy self-heal
+if [ "$EVENT" = "auth_success" ]; then
+	"$LIBDIR/portal_auth.sh" run >/dev/null 2>&1 || true
+fi
 config_get ts_en config http_timesync_enable "1"
 if [ "$ts_en" = "1" ] && { [ "$EVENT" = "auth_success" ] || [ "$EVENT" = "bypass" ]; }; then
 	"$LIBDIR/net_helper.sh" http_timesync >/dev/null 2>&1 || true
 fi
 if [ "$EVENT" = "auth_success" ] || [ "$EVENT" = "bypass" ]; then
 	"$LIBDIR/mtu_apply.sh" auto "$EVENT" >/dev/null 2>&1 || true
+fi
+config_get v6_en config ipv6_renew_enable "1"
+if [ "$v6_en" = "1" ] && { [ "$EVENT" = "auth_success" ] || [ "$EVENT" = "account_switch" ]; }; then
+	"$LIBDIR/ipv6_helper.sh" renew "$MH_NIC" >/dev/null 2>&1 || true
+fi
+if [ "$EVENT" = "auth_success" ] || [ "$EVENT" = "account_switch" ]; then
+	"$LIBDIR/proxy_sync.sh" run >/dev/null 2>&1 || true
 fi
 
 # 2. Filtered notification push
@@ -36,6 +46,7 @@ if [ "$notify_en" = "1" ]; then
 				bypass)         local_title="MentoHUST 进入免认证直通" ;;
 				sleep)          local_title="MentoHUST 进入定时休眠" ;;
 				wake)           local_title="MentoHUST 定时唤醒重连" ;;
+				link_warn)      local_title="MentoHUST 物理链路异常告警" ;;
 			esac
 			local_body="账号: ${MH_ACCOUNT_LABEL:-未知} | 接口: ${MH_NIC:-?} (${MH_IP:-0.0.0.0}) | 详情: ${MH_REASON:-无}"
 			[ -n "$MH_SERVER_MSG" ] && local_body="$local_body | 提示: $MH_SERVER_MSG"

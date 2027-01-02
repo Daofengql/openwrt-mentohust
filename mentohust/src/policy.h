@@ -25,6 +25,8 @@ void policy_on_wake(void);
 void policy_on_offline(const char *reason);
 int policy_on_kicked(void);
 int policy_on_auth_fail(void);
+int policy_on_qos_degraded(void);
+void policy_on_link_warning(const char *warning);
 int policy_check_schedule_rotation(void);
 int policy_handle_manual_switch(void);
 

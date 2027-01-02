@@ -122,6 +122,26 @@
 			}
 		}
 
+		var linkEl = document.getElementById('mh_link_alert');
+		if (linkEl) {
+			if (data.link && data.link.has_warning && data.link.warning) {
+				linkEl.textContent = '物理链路告警：' + data.link.warning;
+				linkEl.style.display = 'block';
+			} else {
+				linkEl.style.display = 'none';
+			}
+		}
+
+		var portalEl = document.getElementById('mh_portal_alert');
+		if (portalEl) {
+			if (data.portal_url) {
+				portalEl.textContent = '检测到 Captive Portal 重定向地址：' + data.portal_url + '（如需二次认证，请前往「二次认证与联动」配置）';
+				portalEl.style.display = 'block';
+			} else {
+				portalEl.style.display = 'none';
+			}
+		}
+
 		var accEl = document.getElementById('mh_acc');
 		if (accEl) {
 			accEl.textContent = data.active_account_label
@@ -156,6 +176,17 @@
 			var pSt = data.last_probe_status === 'ok' ? '正常' : (data.last_probe_status === 'portal' ? '劫持(Portal)' : '异常');
 			var ms = (data.last_probe_ms >= 0) ? (data.last_probe_ms + 'ms') : '-';
 			prEl.textContent = pSt + ' (' + ms + ') ' + (data.last_probe_target || '');
+		}
+
+		var qosEl = document.getElementById('mh_qos');
+		if (qosEl) {
+			var q = data.qos;
+			if (q && q.samples > 0) {
+				var avgStr = (q.avg_rtt_ms >= 0) ? (q.avg_rtt_ms + 'ms') : '-';
+				qosEl.textContent = avgStr + ' / 丢包 ' + (q.loss_pct || 0) + '% (' + q.samples + '样本)';
+			} else {
+				qosEl.textContent = '-';
+			}
 		}
 
 		var cntEl = document.getElementById('mh_counters');

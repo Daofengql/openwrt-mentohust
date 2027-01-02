@@ -3,7 +3,7 @@
 
 #include <sys/types.h>
 
-#define MH_VERSION_STR      "0.4.0"
+#define MH_VERSION_STR      "0.5.0"
 #define MAX_ACCOUNTS        32
 #define MAX_PROBE_TARGETS   12
 #define ACCOUNT_STR_LEN     65
@@ -72,6 +72,12 @@ typedef struct {
 	int soft_reset_enable;
 	unsigned soft_reset_threshold;
 	unsigned soft_reset_interval;
+
+	int qos_failover_enable;
+	unsigned qos_rtt_threshold_ms;
+	unsigned qos_loss_threshold_pct;
+	unsigned qos_trigger_count;
+	int link_warn_enable;
 
 	char hook_script[256];
 	char net_helper[256];

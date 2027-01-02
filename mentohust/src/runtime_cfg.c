@@ -149,6 +149,11 @@ void rt_init_defaults(void)
 	g_rt.soft_reset_enable = 0;
 	g_rt.soft_reset_threshold = 4;
 	g_rt.soft_reset_interval = 600;
+	g_rt.qos_failover_enable = 0;
+	g_rt.qos_rtt_threshold_ms = 300;
+	g_rt.qos_loss_threshold_pct = 40;
+	g_rt.qos_trigger_count = 3;
+	g_rt.link_warn_enable = 1;
 	snprintf(g_rt.hook_script, sizeof(g_rt.hook_script), "/usr/lib/mentohust/hook.sh");
 	snprintf(g_rt.net_helper, sizeof(g_rt.net_helper), "/usr/lib/mentohust/net_helper.sh");
 	snprintf(g_rt.state_file, sizeof(g_rt.state_file), "/var/run/mentohust.state");
@@ -262,6 +267,16 @@ int rt_load_config(const char *path)
 			g_rt.soft_reset_threshold = clamp_u(atoi(v), 2, 20);
 		} else if (strcmp(k, "soft_reset_interval") == 0) {
 			g_rt.soft_reset_interval = clamp_u(atoi(v), 120, 86400);
+		} else if (strcmp(k, "qos_failover_enable") == 0) {
+			g_rt.qos_failover_enable = (atoi(v) != 0);
+		} else if (strcmp(k, "qos_rtt_threshold_ms") == 0) {
+			g_rt.qos_rtt_threshold_ms = clamp_u(atoi(v), 50, 5000);
+		} else if (strcmp(k, "qos_loss_threshold_pct") == 0) {
+			g_rt.qos_loss_threshold_pct = clamp_u(atoi(v), 10, 100);
+		} else if (strcmp(k, "qos_trigger_count") == 0) {
+			g_rt.qos_trigger_count = clamp_u(atoi(v), 2, 10);
+		} else if (strcmp(k, "link_warn_enable") == 0) {
+			g_rt.link_warn_enable = (atoi(v) != 0);
 		} else if (strcmp(k, "hook_script") == 0) {
 			rt_copy_str(g_rt.hook_script, sizeof(g_rt.hook_script), v);
 		} else if (strcmp(k, "net_helper") == 0) {

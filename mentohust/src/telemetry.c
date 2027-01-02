@@ -2,6 +2,8 @@
 #include "telemetry.h"
 #include "runtime_cfg.h"
 #include "probe.h"
+#include "qos_monitor.h"
+#include "link_health.h"
 #include "myfunc.h"
 #include "mystate.h"
 
@@ -95,6 +97,8 @@ void telemetry_write_state(int cur_state, const TelemetryContext *ctx)
 	unsigned long long mono = rt_mono_ms();
 	long uptime = 0;
 	ProbeSnapshot ps;
+	QosSnapshot qs;
+	LinkHealth lh;
 	int i;
 	MhAccount *act = (g_rt.active_index >= 0 && g_rt.active_index < g_rt.account_count)
 		? &g_rt.accounts[g_rt.active_index] : NULL;
@@ -105,6 +109,8 @@ void telemetry_write_state(int cur_state, const TelemetryContext *ctx)
 		uptime = (long)(now - ctx->online_since);
 
 	probe_get_snapshot(&ps);
+	qos_get_snapshot(&qs);
+	link_health_get_snapshot(&lh);
 	snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", g_rt.state_file);
 	fp = fopen(tmp_path, "w");
 	if (!fp)
@@ -136,7 +142,17 @@ void telemetry_write_state(int cur_state, const TelemetryContext *ctx)
 		(ps.last_result == PROBE_RES_PORTAL ? "portal" : "fail"));
 	fprintf(fp, "  \"last_probe_ms\": %d,\n", ps.last_rtt_ms);
 	fprintf(fp, "  \"last_probe_target\": "); json_write_escaped(fp, ps.last_target); fprintf(fp, ",\n");
+	fprintf(fp, "  \"portal_url\": "); json_write_escaped(fp, ps.portal_url); fprintf(fp, ",\n");
 	fprintf(fp, "  \"last_probe_time\": %lld,\n", (long long)ps.last_time);
+	fprintf(fp, "  \"qos\": {\"samples\":%d,\"avg_rtt_ms\":%d,\"loss_pct\":%d,\"consec_bad\":%d},\n",
+		qs.samples, qs.avg_rtt_ms, qs.loss_pct, qs.consec_bad);
+	fprintf(fp, "  \"link\": {\"carrier\":%s,\"speed_mbps\":%d,\"duplex\":",
+		lh.carrier ? "true" : "false", lh.speed_mbps);
+	json_write_escaped(fp, lh.duplex);
+	fprintf(fp, ",\"rx_errors\":%llu,\"tx_errors\":%llu,\"has_warning\":%s,\"warning\":",
+		lh.rx_errors, lh.tx_errors, lh.has_warning ? "true" : "false");
+	json_write_escaped(fp, lh.warning);
+	fprintf(fp, "},\n");
 	fprintf(fp, "  \"last_server_msg\": "); json_write_escaped(fp, ctx ? ctx->last_server_msg : ""); fprintf(fp, ",\n");
 	fprintf(fp, "  \"last_billing_msg\": "); json_write_escaped(fp, ctx ? ctx->last_billing_msg : ""); fprintf(fp, ",\n");
 	fprintf(fp, "  \"last_error_class\": "); json_write_escaped(fp, (ctx && ctx->last_error_class) ? ctx->last_error_class : "none"); fprintf(fp, ",\n");
@@ -257,6 +273,8 @@ void telemetry_fire_hook(const char *event, const char *reason, const TelemetryC
 			setenv("MH_EVENT", event ? event : "", 1);
 			setenv("MH_NIC", nic, 1);
 			setenv("MH_IP", ip_str, 1);
+			setenv("MH_PREV_IP", (ctx && ctx->prev_ip) ? ctx->prev_ip : "", 1);
+			setenv("MH_IP_CHANGED", (ctx && ctx->ip_changed) ? "1" : "0", 1);
 			setenv("MH_ACCOUNT_ID", act ? act->id : "", 1);
 			setenv("MH_ACCOUNT_LABEL", act ? act->label : "", 1);
 			setenv("MH_ACCOUNT_USER", act ? act->username : userName, 1);
@@ -265,6 +283,7 @@ void telemetry_fire_hook(const char *event, const char *reason, const TelemetryC
 			setenv("MH_SERVER_MSG", (ctx && ctx->last_server_msg) ? ctx->last_server_msg : "", 1);
 			setenv("MH_ERROR_CLASS", (ctx && ctx->last_error_class) ? ctx->last_error_class : "none", 1);
 			setenv("MH_PROBE_TARGET", ps.last_target, 1);
+			setenv("MH_PORTAL_URL", ps.portal_url, 1);
 			setenv("MH_PROBE_MS", ms_str, 1);
 			{
 				char *argv[] = {g_rt.hook_script, (char *)(event ? event : ""), NULL};

@@ -11,6 +11,7 @@ typedef struct {
 	int last_result;
 	int last_rtt_ms;
 	char last_target[160];
+	char portal_url[256];
 	time_t last_time;
 } ProbeSnapshot;
 

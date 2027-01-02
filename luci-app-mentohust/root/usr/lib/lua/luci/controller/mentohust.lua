@@ -18,19 +18,24 @@ function index()
 	entry({"admin", "services", "mentohust", "dashboard"}, template("mentohust/dashboard"), _("Status & Logs"), 10).leaf = true
 	entry({"admin", "services", "mentohust", "accounts"}, cbi("mentohust/accounts"), _("Account Pool"), 20).leaf = true
 	entry({"admin", "services", "mentohust", "general"}, cbi("mentohust/general"), _("Basic & Resilience"), 30).leaf = true
+	entry({"admin", "services", "mentohust", "integrations"}, cbi("mentohust/integrations"), _("Portal & Sync"), 35).leaf = true
 	entry({"admin", "services", "mentohust", "advanced"}, cbi("mentohust/advanced"), _("Anti-Detect & Hooks"), 40).leaf = true
 	entry({"admin", "services", "mentohust", "diagnostics"}, template("mentohust/diagnostics"), _("Diagnostics"), 50).leaf = true
 
-	-- JSON API endpoints
+	-- JSON & File API endpoints
 	entry({"admin", "services", "mentohust", "api_status"}, call("act_status")).leaf = true
 	entry({"admin", "services", "mentohust", "api_log"}, call("act_log")).leaf = true
 	entry({"admin", "services", "mentohust", "api_reconnect"}, post("act_reconnect")).leaf = true
 	entry({"admin", "services", "mentohust", "api_switch"}, post("act_switch")).leaf = true
 	entry({"admin", "services", "mentohust", "api_diagnose"}, call("act_diagnose")).leaf = true
 	entry({"admin", "services", "mentohust", "api_report"}, call("act_report")).leaf = true
+	entry({"admin", "services", "mentohust", "api_download_report"}, call("act_download_report")).leaf = true
 	entry({"admin", "services", "mentohust", "api_test_notify"}, post("act_test_notify")).leaf = true
 	entry({"admin", "services", "mentohust", "api_timesync"}, post("act_timesync")).leaf = true
 	entry({"admin", "services", "mentohust", "api_probe_mtu"}, post("act_probe_mtu")).leaf = true
+	entry({"admin", "services", "mentohust", "api_test_portal"}, post("act_test_portal")).leaf = true
+	entry({"admin", "services", "mentohust", "api_export_cfg"}, call("act_export_cfg")).leaf = true
+	entry({"admin", "services", "mentohust", "api_import_cfg"}, post("act_import_cfg")).leaf = true
 	entry({"admin", "services", "mentohust", "api_upload_mpf"}, post("act_upload_mpf")).leaf = true
 end
 
@@ -117,6 +122,55 @@ end
 function act_probe_mtu()
 	local out = sys.exec("/usr/lib/mentohust/mtu_apply.sh probe_now 2>/dev/null") or '{"ok":false}'
 	http.prepare_content("application/json")
+	http.write(out)
+end
+
+function act_test_portal()
+	local out = sys.exec("/usr/lib/mentohust/portal_auth.sh test 2>/dev/null") or '{"ok":false}'
+	http.prepare_content("application/json")
+	http.write(out)
+end
+
+function act_download_report()
+	local out = sys.exec("/usr/lib/mentohust/diag.sh report 2>/dev/null") or ""
+	local d = os.date("%Y%m%d-%H%M")
+	http.header("Content-Disposition", 'attachment; filename="mentohust-report-' .. d .. '.txt"')
+	http.prepare_content("text/plain; charset=utf-8")
+	http.write(out)
+end
+
+function act_export_cfg()
+	local san = (http.formvalue("sanitize") == "1") and "1" or "0"
+	local out = sys.exec("/usr/lib/mentohust/config_backup.sh export " .. san .. " 2>/dev/null") or ""
+	local tag = (san == "1") and "sanitized" or "full"
+	local d = os.date("%Y%m%d")
+	http.header("Content-Disposition", 'attachment; filename="mentohust-' .. tag .. '-' .. d .. '.conf"')
+	http.prepare_content("text/plain; charset=utf-8")
+	http.write(out)
+end
+
+function act_import_cfg()
+	local tmp = "/tmp/mentohust_upload_cfg.conf"
+	local fp, total, too_big = nil, 0, false
+	http.setfilehandler(function(meta, chunk, eof)
+		if not meta or meta.name ~= "cfgfile" then return end
+		if not fp then fp = io.open(tmp, "wb") end
+		if fp and chunk then
+			total = total + #chunk
+			if total > 65536 then too_big = true else fp:write(chunk) end
+		end
+		if eof and fp then fp:close(); fp = nil end
+	end)
+	local _ = http.formvalue("cfgfile")
+	if fp then fp:close(); fp = nil end
+	http.prepare_content("application/json")
+	if too_big or total < 10 then
+		fs.unlink(tmp)
+		http.write_json({ ok = false, error = "配置文件大小无效" })
+		return
+	end
+	local out = sys.exec("/usr/lib/mentohust/config_backup.sh import " .. tmp .. " 2>/dev/null") or '{"ok":false}'
+	fs.unlink(tmp)
 	http.write(out)
 end
 

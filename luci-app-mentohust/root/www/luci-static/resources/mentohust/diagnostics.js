@@ -26,14 +26,25 @@
 				return;
 			}
 			if (hint) hint.textContent = '诊断完成: ' + (d.time || '');
+			var lw = document.getElementById('mh_diag_link_warn');
+			if (lw) {
+				if (d.link_warning) {
+					lw.textContent = '物理链路告警：' + d.link_warning;
+					lw.style.display = 'block';
+				} else {
+					lw.style.display = 'none';
+				}
+			}
 			var p = d.probes || {};
 			var s = d.summary_24h || {};
+			var v6 = d.ipv6 || {};
 			var html = '' +
 				item('出口网卡 & 速率', (d.nic || '-') + ' | ' + (d.carrier ? '已插线 ' : '未插线 ') + (d.speed || ''), !!d.carrier) +
 				item('WAN MTU / 实测路径 MTU', '当前 ' + (d.current_mtu || '-') + ' | 路径 ' + (d.path_mtu || 'N/A'), String(d.path_mtu || '').indexOf('失败') < 0) +
 				item('WAN IPv4 / 网关', (d.ipv4 || '无') + ' -> ' + (d.gateway || '无'), d.ipv4 && d.ipv4 !== '无') +
+				item('双栈 IPv6 状态', (v6.addr || '无') + ' | ' + (v6.reach || '未配置'), v6.status === 'ok' ? true : (v6.status === 'fake' ? false : undefined)) +
 				item('网关 Ping (4包)', '丢包 ' + (d.gw_loss || '?') + ' | 平均 ' + (d.gw_avg || 'N/A'), d.gw_loss === '0%') +
-				item('网卡误码 (RX/TX/Drop)', (d.rx_errors || 0) + ' / ' + (d.tx_errors || 0) + ' / ' + (d.rx_dropped || 0), (d.rx_errors || 0) === 0) +
+				item('网卡误码 (RX/TX/Drop)', (d.rx_errors || 0) + ' / ' + (d.tx_errors || 0) + ' / ' + (d.rx_dropped || 0), (d.rx_errors || 0) === 0 && (d.tx_errors || 0) === 0) +
 				item('系统时钟状态', d.clock_status || '-', String(d.clock_status || '').indexOf('正常') === 0) +
 				item('小米 204 直连', p.miui_204 || '-', String(p.miui_204 || '').indexOf('OK') === 0) +
 				item('华为 204 直连', p.hicloud_204 || '-', String(p.hicloud_204 || '').indexOf('OK') === 0) +
@@ -41,6 +52,10 @@
 				item('阿里 DoH 223.5.5.5:443', p.ali_223_5_5_5_443 || '-', String(p.ali_223_5_5_5_443 || '').indexOf('OK') === 0) +
 				item('腾讯 DoH 1.12.12.12:443', p.dnspod_1_12_12_12_443 || '-', String(p.dnspod_1_12_12_12_443 || '').indexOf('OK') === 0) +
 				item('腾讯 DoH 120.53.53.53:443', p.tencent_120_53_53_53_443 || '-', String(p.tencent_120_53_53_53_443 || '').indexOf('OK') === 0) +
+				item('百度 DNS 180.76.76.76:443', p.baidu_180_76_76_76_443 || '-', String(p.baidu_180_76_76_76_443 || '').indexOf('OK') === 0) +
+				item('360 DoH 101.226.4.6:443', p.q360_101_226_4_6_443 || '-', String(p.q360_101_226_4_6_443 || '').indexOf('OK') === 0) +
+				item('114 DNS 114.114.114.114:443', p.dns114_114_114_114_114_443 || '-', String(p.dns114_114_114_114_114_443 || '').indexOf('OK') === 0) +
+				item('教育网 202.112.14.151:443', p.cernet_202_112_14_151_443 || '-', String(p.cernet_202_112_14_151_443 || '').indexOf('OK') === 0) +
 				item('24h 断线 / 顶号 / 探测均值', (s.offline || 0) + ' / ' + (s.kicked || 0) + ' / ' + (s.probe_avg_ms || 'N/A'));
 			grid.innerHTML = html;
 			grid.style.display = 'grid';

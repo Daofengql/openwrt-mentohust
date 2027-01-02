@@ -13,6 +13,9 @@ msgstr "账号池"
 msgid "Basic & Resilience"
 msgstr "基础与防掉线"
 
+msgid "Portal & Sync"
+msgstr "二次认证与联动"
+
 msgid "Anti-Detect & Hooks"
 msgstr "防检测与通知"
 
@@ -78,6 +81,132 @@ msgstr "本机 / 认证服务器 MAC"
 
 msgid "Last Connectivity Probe"
 msgstr "最近外网连通性探测"
+
+msgid "Outlet QoS (Avg RTT / Loss)"
+msgstr "当前出口质量（均延 / 丢包）"
+
+msgid "QoS Degradation Auto-Failover"
+msgstr "出口劣化自动切号（QoS 优选）"
+
+msgid "Switch Account on High Latency / Packet Loss"
+msgstr "高延迟 / 高丢包时自动切号"
+
+msgid "Automatically rotates to another idle account when the current account's outlet degrades severely during peak hours."
+msgstr "当晚高峰或特定账号线路严重劣化（延迟过高/丢包严重）且池内有其他空闲账号时，自动冷却当前账号并切换到备用账号。"
+
+msgid "High Latency Threshold (ms)"
+msgstr "高延迟判定阈值（ms）"
+
+msgid "Probe Loss Threshold (%)"
+msgstr "窗口丢包率阈值（%）"
+
+msgid "Consecutive Degraded Samples to Trigger"
+msgstr "连续劣化样本触发次数"
+
+msgid "Physical Link Anomaly Alerts"
+msgstr "物理链路降速 / 误码告警"
+
+msgid "Warns on dashboard & notifications when WAN negotiates Half-Duplex, drops from 1000Mb/s, or spikes RX/TX errors."
+msgstr "检测到 WAN 口协商为半双工、从千兆跌落至百兆或硬件误码突增时，在仪表盘高亮提示并触发消息推送。"
+
+msgid "Physical Link Anomaly"
+msgstr "物理链路异常告警"
+
+msgid "Secondary Web Portal authentication template, dual-stack IPv6 refresh, and transparent proxy / conntrack self-healing on IP change."
+msgstr "Web 二次认证模板（ePortal/Dr.COM）、双栈 IPv6 自动刷新及 IP 变更时透明代理/conntrack 自愈联动。"
+
+msgid "Web Portal Secondary Auth"
+msgstr "Web 二次认证模板"
+
+msgid "IPv6 & Proxy Sync"
+msgstr "IPv6 与代理联动"
+
+msgid "Enable Secondary Web Portal Login"
+msgstr "启用 Web Portal 自动二次认证"
+
+msgid "After 802.1X succeeds, if HTTP 204 is still redirected by a campus Web Portal, automatically submit the template below."
+msgstr "802.1X 认证成功后，如果 HTTP 204 仍被校园网 Portal 重定向，则自动提交下方模板完成二次登录。"
+
+msgid "HTTP Method"
+msgstr "请求方式"
+
+msgid "Portal Login URL"
+msgstr "Portal 登录地址"
+
+msgid "Supports variables: {USER}, {PASS}, {IP}, {MAC}, {QUERY} (auto-extracted from 302 redirect URL)."
+msgstr "支持自动替换变量：{USER}、{PASS}、{IP}、{MAC}、{QUERY}（自动提取 302 重定向参数）。"
+
+msgid "Content-Type"
+msgstr "请求内容类型（Content-Type）"
+
+msgid "POST Body Template"
+msgstr "POST 请求体模板"
+
+msgid "Example: userId={USER}&password={PASS}&queryString={QUERY}"
+msgstr "示例：userId={USER}&password={PASS}&queryString={QUERY}"
+
+msgid "Test Portal Login"
+msgstr "测试二次认证"
+
+msgid "Auto-Renew IPv6 (wan6) After Auth / Switch"
+msgstr "认证/切号后自动刷新 IPv6（wan6）"
+
+msgid "Refreshes DHCPv6/PD leases via ubus after 802.1X auth or MAC/account switch to prevent IPv6 stalls."
+msgstr "802.1X 上线或切号/改 MAC 后自动通过 ubus 刷新 DHCPv6/PD 租约，避免双栈 IPv6 断流。"
+
+msgid "Run Proxy/Conntrack Sync Only When WAN IP Changes"
+msgstr "仅在 WAN IP 发生变化时触发联动"
+
+msgid "Avoids unnecessary reloads when re-authentication keeps the exact same WAN IP."
+msgstr "避免 IP 未变时的重认证反复重载代理造成连接中断。"
+
+msgid "Flush Stale NAT Conntrack Flows"
+msgstr "清理旧 IP 残留 conntrack 连接"
+
+msgid "Drops expired connections bound to the previous WAN IP (preserves LAN SSH) to prevent ERR_CONNECTION_CLOSED."
+msgstr "定向清理绑定到旧 WAN IP 的僵死 NAT 连接（不影响局域网 SSH），避免切 IP 后出现 ERR_CONNECTION_CLOSED。"
+
+msgid "Reload dnsmasq Cache"
+msgstr "刷新 dnsmasq 缓存"
+
+msgid "Services to Reload on Change"
+msgstr "IP 变更时联动重载的服务"
+
+msgid "Space-separated init.d service names (e.g. openclash passwall sing-box). Only reloads already-running services."
+msgstr "空格分隔的 /etc/init.d/ 服务名（如 openclash passwall sing-box），仅对当前正在运行的服务生效。"
+
+msgid "Anti-Detect, MTU & Clock"
+msgstr "防检测、MTU 与校时"
+
+msgid "Config Backup / Restore"
+msgstr "配置备份与恢复"
+
+msgid "Transparently Redirect LAN NTP (UDP 123) to Router"
+msgstr "局域网 NTP（UDP 123）透明重定向到本机"
+
+msgid "Redirects all LAN UDP 123 NTP traffic to router sysntpd via fw4 dstnat (enables LAN time sync when campus blocks UDP 123 and eliminates clock-skew multi-device fingerprints)."
+msgstr "通过 fw4 dstnat 将局域网所有 UDP 123 对时请求透明重定向至路由器本机 sysntpd：既解决校园网封 123 导致终端无法对时，又消除多终端时钟偏移检测特征。"
+
+msgid "Randomize Hostname"
+msgstr "随机桌面主机名"
+
+msgid "Generate Random Hostname"
+msgstr "一键随机生成主机名"
+
+msgid "Backup & Restore"
+msgstr "一键导出与导入配置"
+
+msgid "Export Full Backup"
+msgstr "导出完整备份（含密码）"
+
+msgid "Export Sanitized Backup"
+msgstr "导出脱敏备份（隐藏密码）"
+
+msgid "Import & Apply"
+msgstr "校验并导入配置"
+
+msgid "Download .txt Report"
+msgstr "下载报告 (.txt)"
 
 msgid "Reauth / Switch / Reset"
 msgstr "重连 / 切号 / 软重置"

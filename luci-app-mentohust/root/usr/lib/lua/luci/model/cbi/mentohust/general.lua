@@ -1,5 +1,26 @@
 local sys = require "luci.sys"
+local fs = require "nixio.fs"
 local m, s, o
+
+local function nic_label(dev)
+	local carrier = (fs.readfile("/sys/class/net/" .. dev .. "/carrier") or ""):gsub("%s+", "")
+	local speed = (fs.readfile("/sys/class/net/" .. dev .. "/speed") or ""):gsub("%s+", "")
+	local ip4 = (sys.exec("ip -4 addr show dev " .. dev .. " 2>/dev/null | awk '/inet /{split($2,a,\"/\"); print a[1]; exit}'") or ""):gsub("%s+", "")
+	local info = {}
+	if carrier == "1" then
+		if tonumber(speed) and tonumber(speed) > 0 then
+			info[#info + 1] = speed .. "Mb/s"
+		else
+			info[#info + 1] = "UP"
+		end
+	else
+		info[#info + 1] = "未插线"
+	end
+	if ip4 ~= "" then
+		info[#info + 1] = ip4
+	end
+	return dev .. " (" .. table.concat(info, ", ") .. ")"
+end
 
 m = Map("mentohust", translate("Basic & Resilience"),
 	translate("Core 802.1X authentication parameters, travel no-auth bypass, drop detection, and curfew scheduling."))
@@ -16,7 +37,9 @@ o.rmempty = false
 
 o = s:taboption("basic", Value, "interface", translate("Network interface"))
 for _, dev in ipairs(sys.net.devices()) do
-	if dev ~= "lo" then o:value(dev) end
+	if dev ~= "lo" and dev:match("^[a-zA-Z0-9_.:-]+$") then
+		o:value(dev, nic_label(dev))
+	end
 end
 o.rmempty = false
 
@@ -146,6 +169,11 @@ o = s:taboption("schedule", Value, "daily_reauth", translate("Daily Scheduled Re
 o.description = translate("Optional daily refresh time (HH:MM, e.g. 06:01). Leave blank to disable.")
 o.placeholder = "06:01"
 o.rmempty = true
+
+o = s:taboption("schedule", Flag, "link_warn_enable", translate("Physical Link Anomaly Alerts"))
+o.description = translate("Warns on dashboard & notifications when WAN negotiates Half-Duplex, drops from 1000Mb/s, or spikes RX/TX errors.")
+o.default = "1"
+o.rmempty = false
 
 o = s:taboption("schedule", Flag, "soft_reset_enable", translate("Auto WAN Soft-Reset (Virtual Replug)"))
 o.description = translate("Executes ip link down/up when 802.1X switch port hangs with zero responses. Automatically skipped if network is online.")

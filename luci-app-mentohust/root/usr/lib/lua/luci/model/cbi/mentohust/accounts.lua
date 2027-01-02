@@ -68,4 +68,25 @@ o.description = translate("Cooldown before retrying a soft-failed account.")
 o.datatype = "range(30,86400)"
 o.default = "600"
 
+-- QoS Degradation Auto-Failover
+local q = m:section(NamedSection, "config", "mentohust", translate("QoS Degradation Auto-Failover"))
+q.addremove = false
+
+o = q:option(Flag, "qos_failover_enable", translate("Switch Account on High Latency / Packet Loss"))
+o.description = translate("Automatically rotates to another idle account when the current account's outlet degrades severely during peak hours.")
+o.default = "0"
+o.rmempty = false
+
+o = q:option(Value, "qos_rtt_threshold_ms", translate("High Latency Threshold (ms)"))
+o.datatype = "range(50,5000)"
+o.default = "300"
+
+o = q:option(Value, "qos_loss_threshold_pct", translate("Probe Loss Threshold (%)"))
+o.datatype = "range(10,100)"
+o.default = "40"
+
+o = q:option(Value, "qos_trigger_count", translate("Consecutive Degraded Samples to Trigger"))
+o.datatype = "range(2,10)"
+o.default = "3"
+
 return m

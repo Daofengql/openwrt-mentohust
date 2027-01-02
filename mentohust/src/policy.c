@@ -3,9 +3,12 @@
 #include "runtime_cfg.h"
 #include "account_pool.h"
 #include "probe.h"
+#include "qos_monitor.h"
+#include "link_health.h"
 #include "net_ops.h"
 #include "telemetry.h"
 #include "mystate.h"
+#include "myfunc.h"
 #include "mylog.h"
 
 #include <stdio.h>
@@ -30,6 +33,9 @@ static unsigned g_rapid_kick_count = 0;
 static char g_last_server_msg[ERR_MSG_LEN] = "";
 static char g_last_billing_msg[ERR_MSG_LEN] = "";
 static int g_last_error_class = ERR_CLS_NONE;
+static u_int32_t g_last_online_ip = 0;
+static char g_prev_ip_str[20] = "";
+static int g_ip_changed = 0;
 
 static void build_tctx(TelemetryContext *c)
 {
@@ -38,6 +44,8 @@ static void build_tctx(TelemetryContext *c)
 	c->switch_count = g_switch_count;
 	c->soft_reset_count = g_soft_reset_count;
 	c->backoff_sec = g_cur_backoff_sec;
+	c->prev_ip = g_prev_ip_str;
+	c->ip_changed = g_ip_changed;
 	c->last_server_msg = g_last_server_msg;
 	c->last_billing_msg = g_last_billing_msg;
 	c->last_error_class = policy_error_class_name(g_last_error_class);
@@ -153,12 +161,24 @@ void policy_on_auth_success(void)
 	unsigned long long now = rt_mono_ms();
 	ProbeSnapshot ps;
 
+	if (g_last_online_ip != 0 && ip != 0 && g_last_online_ip != ip) {
+		rt_copy_str(g_prev_ip_str, sizeof(g_prev_ip_str), formatIP(g_last_online_ip));
+		g_ip_changed = 1;
+	} else {
+		g_prev_ip_str[0] = '\0';
+		g_ip_changed = 0;
+	}
+	if (ip != 0)
+		g_last_online_ip = ip;
+
 	g_online_since = time(NULL);
 	if (g_last_auth_ok_ms != 0 && (now - g_last_auth_ok_ms) > 120000ULL)
 		g_rapid_kick_count = 0;
 	g_last_auth_ok_ms = now;
 	g_last_error_class = ERR_CLS_NONE;
 	policy_reset_backoff();
+	qos_reset();
+	link_health_poll(nic, NULL);
 
 	if (g_rt.active_index >= 0 && g_rt.active_index < g_rt.account_count) {
 		MhAccount *a = &g_rt.accounts[g_rt.active_index];
@@ -179,6 +199,8 @@ void policy_on_bypass_enter(void)
 	g_online_since = time(NULL);
 	g_last_error_class = ERR_CLS_NONE;
 	policy_reset_backoff();
+	qos_reset();
+	link_health_poll(nic, NULL);
 	probe_get_snapshot(&ps);
 	policy_publish_state(ID_BYPASS);
 	telemetry_append_metric("bypass", ps.last_target, ps.last_rtt_ms);
@@ -346,6 +368,45 @@ int policy_on_auth_fail(void)
 
 	policy_publish_state(ID_START);
 	return (int)policy_next_backoff_wait(restartWait);
+}
+
+int policy_on_qos_degraded(void)
+{
+	unsigned long long now = rt_mono_ms();
+	MhAccount *cur = (g_rt.active_index >= 0) ? &g_rt.accounts[g_rt.active_index] : NULL;
+	QosSnapshot qs;
+	int next_idx;
+	char reason[128];
+
+	if (g_rt.account_count <= 1 || !cur)
+		return 0;
+	qos_get_snapshot(&qs);
+	snprintf(reason, sizeof(reason), "出口质量劣化 (均值 %dms, 丢包 %d%%)",
+		qs.avg_rtt_ms, qs.loss_pct);
+
+	cur->status = ACC_ST_COOLDOWN;
+	cur->cooldown_until_ms = now + (unsigned long long)g_rt.account_cooldown * 1000ULL;
+	rt_copy_str(cur->last_error, sizeof(cur->last_error), reason);
+
+	next_idx = acc_pick_next(g_rt.active_index);
+	if (next_idx < 0) {
+		cur->status = ACC_ST_ACTIVE;
+		cur->cooldown_until_ms = 0;
+		return 0;
+	}
+	mh_log(MH_LOG_WARN, "账号 [%s] %s，冷却 %us 并自动切换至 [%s]",
+		cur->label, reason, g_rt.account_cooldown, g_rt.accounts[next_idx].label);
+	qos_reset();
+	acc_apply(next_idx, 1, &g_switch_count);
+	fire_hook("account_switch", reason);
+	policy_publish_state(ID_START);
+	return 1;
+}
+
+void policy_on_link_warning(const char *warning)
+{
+	telemetry_append_metric("link_warn", warning ? warning : "", -1);
+	fire_hook("link_warn", warning ? warning : "physical link degraded");
 }
 
 int policy_check_schedule_rotation(void)

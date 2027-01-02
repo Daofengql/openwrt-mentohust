@@ -9,6 +9,8 @@ typedef struct {
 	unsigned switch_count;
 	unsigned soft_reset_count;
 	unsigned backoff_sec;
+	const char *prev_ip;
+	int ip_changed;
 	const char *last_server_msg;
 	const char *last_billing_msg;
 	const char *last_error_class;

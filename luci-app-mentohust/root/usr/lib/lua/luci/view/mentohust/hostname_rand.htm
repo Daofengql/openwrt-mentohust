@@ -1,0 +1,12 @@
+<%+cbi/valueheader%>
+<input type="button" class="cbi-button cbi-button-neutral" value="<%:Generate Random Hostname%>" onclick="mhRandHostname()" />
+<script type="text/javascript">//<![CDATA[
+function mhRandHostname() {
+	var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+	var suf = '';
+	for (var i = 0; i < 7; i++) suf += chars.charAt(Math.floor(Math.random() * chars.length));
+	var inp = document.querySelector('input[name="cbid.mentohust.config.dhcp_spoof_hostname"]');
+	if (inp) inp.value = 'DESKTOP-' + suf;
+}
+//]]></script>
+<%+cbi/valuefooter%>

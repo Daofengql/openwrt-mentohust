@@ -12,6 +12,8 @@
 #include "runtime_cfg.h"
 #include "account_pool.h"
 #include "probe.h"
+#include "qos_monitor.h"
+#include "link_health.h"
 #include "policy.h"
 #include "net_ops.h"
 #include "telemetry.h"
@@ -213,9 +215,13 @@ int switchState(int type)
 		if (sendCount > 0 && (now_ms() - lastProbeMs) >= (unsigned long long)g_rt.probe_interval * 1000ULL) {
 			int pres;
 			ProbeSnapshot ps;
+			LinkHealth lh;
 			lastProbeMs = now_ms();
+			if (link_health_poll(nic, &lh))
+				policy_on_link_warning(lh.warning);
 			pres = probe_check_online();
 			probe_get_snapshot(&ps);
+			qos_record_sample(pres == PROBE_RES_OK, ps.last_rtt_ms);
 			if (pres != PROBE_RES_OK) {
 				probeFailCount++;
 				mh_log(MH_LOG_WARN, "外网连通性探测失败 (%d/%u, %s)",
@@ -234,6 +240,11 @@ int switchState(int type)
 					mh_log(MH_LOG_INFO, "外网连通性探测已恢复 (%s, %dms)", ps.last_target, ps.last_rtt_ms);
 				probeFailCount = 0;
 				telemetry_append_metric("probe_ok", ps.last_target, ps.last_rtt_ms);
+				if (qos_is_degraded() && acc_pick_next(g_rt.active_index) >= 0) {
+					sendLogoffPacket();
+					if (policy_on_qos_degraded())
+						return switchState(ID_START);
+				}
 				policy_publish_state(ID_ECHO);
 			}
 		} else if ((now_ms() - lastStateWriteMs) >= 15000ULL) {

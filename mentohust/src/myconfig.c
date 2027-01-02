@@ -10,7 +10,7 @@
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #else
-static const char *VERSION = "0.4.0";
+static const char *VERSION = "0.5.0";
 #endif
 
 #include "myconfig.h"

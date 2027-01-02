@@ -1,0 +1,22 @@
+<%+cbi/valueheader%>
+<input type="button" class="cbi-button cbi-button-action" value="<%:Test Portal Login%>" onclick="mhTestPortal(this)" />
+<span id="mh_portal_msg" style="margin-left:8px;font-size:12px;"></span>
+<script type="text/javascript">//<![CDATA[
+function mhTestPortal(btn) {
+	var msg = document.getElementById('mh_portal_msg');
+	btn.disabled = true;
+	msg.style.color = '';
+	msg.textContent = '正在执行二次认证测试（请先保存配置）...';
+	XHR.post('<%=url([[admin]], [[services]], [[mentohust]], [[api_test_portal]])%>', { token: '<%=token%>' }, function(x, d) {
+		btn.disabled = false;
+		if (d && d.ok) {
+			msg.style.color = '#15803d';
+			msg.textContent = '成功：HTTP ' + (d.http_code || '-') + '，认证后 204 检测通过';
+		} else {
+			msg.style.color = '#dc2626';
+			msg.textContent = '未通过：' + ((d && d.error) ? d.error : ('HTTP ' + ((d && d.http_code) || '-') + ' / 204=' + ((d && d.after_204) || '-')));
+		}
+	});
+}
+//]]></script>
+<%+cbi/valuefooter%>

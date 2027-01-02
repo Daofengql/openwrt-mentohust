@@ -48,8 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p toolchains build feed
-          VER="0.4.0-1"
-          LUCI_VER="1.1.0-1"
+          VER="0.5.0-1"
+          LUCI_VER="1.2.0-1"
 
           TARGETS="
           aarch64_cortex-a53|aarch64|aarch64--musl--stable-2026.08-1|aarch64-buildroot-linux-musl

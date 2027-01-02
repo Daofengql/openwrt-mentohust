@@ -91,6 +91,27 @@ P_ALI_6="$(probe_tcp443 "223.6.6.6")"
 P_ALI_5="$(probe_tcp443 "223.5.5.5")"
 P_DNSPOD="$(probe_tcp443 "1.12.12.12")"
 P_TX="$(probe_tcp443 "120.53.53.53")"
+P_BAIDU="$(probe_tcp443 "180.76.76.76")"
+P_360="$(probe_tcp443 "101.226.4.6")"
+P_114="$(probe_tcp443 "114.114.114.114")"
+P_CERNET="$(probe_tcp443 "202.112.14.151")"
+
+# Dual-stack IPv6 diagnostics
+V6_JSON="$(/usr/lib/mentohust/ipv6_helper.sh diag "$NIC" 2>/dev/null || printf '{"status":"none","addr":"无","gateway":"无","reach":"未配置"}')"
+V6_STATUS="$(printf '%s' "$V6_JSON" | jsonfilter -e '@.status' 2>/dev/null || echo none)"
+V6_ADDR="$(printf '%s' "$V6_JSON" | jsonfilter -e '@.addr' 2>/dev/null || echo 无)"
+V6_GW="$(printf '%s' "$V6_JSON" | jsonfilter -e '@.gateway' 2>/dev/null || echo 无)"
+V6_REACH="$(printf '%s' "$V6_JSON" | jsonfilter -e '@.reach' 2>/dev/null || echo 未配置)"
+
+# Physical link health summary
+LINK_WARN=""
+if [ "$CARRIER" = "1" ]; then
+	if [ "$DUPLEX" = "half" ]; then
+		LINK_WARN="检测到半双工协商 (${SPEED}Mb/s)，疑似网线或墙口氧化接触不良"
+	elif [ "${RX_ERR:-0}" -gt 0 ] || [ "${TX_ERR:-0}" -gt 0 ]; then
+		LINK_WARN="网卡存在硬件误码 (RX_ERR=$RX_ERR, TX_ERR=$TX_ERR)"
+	fi
+fi
 
 # Path MTU discovery (read-only live check without mutating NIC MTU unless already at orig)
 PATH_MTU="N/A"
@@ -164,6 +185,7 @@ if [ "$1" = "json" ]; then
 	printf '  "nic": "%s",\n' "$(mh_json_escape "$NIC")"
 	printf '  "carrier": %s,\n' "$([ "$CARRIER" = "1" ] && echo true || echo false)"
 	printf '  "speed": "%s",\n' "$(mh_json_escape "${SPEED}Mb/s ($DUPLEX)")"
+	printf '  "link_warning": "%s",\n' "$(mh_json_escape "$LINK_WARN")"
 	printf '  "current_mtu": %s,\n' "${CUR_MTU:-1500}"
 	printf '  "path_mtu": "%s",\n' "$(mh_json_escape "$PATH_MTU")"
 	printf '  "rx_errors": %s,\n' "${RX_ERR:-0}"
@@ -173,13 +195,18 @@ if [ "$1" = "json" ]; then
 	printf '  "gateway": "%s",\n' "$(mh_json_escape "${GW:-无}")"
 	printf '  "gw_loss": "%s",\n' "$(mh_json_escape "$GW_LOSS")"
 	printf '  "gw_avg": "%s",\n' "$(mh_json_escape "$GW_AVG")"
+	printf '  "ipv6": %s,\n' "$V6_JSON"
 	printf '  "probes": {\n'
 	printf '    "miui_204": "%s",\n' "$(mh_json_escape "$P_204_MIUI")"
 	printf '    "hicloud_204": "%s",\n' "$(mh_json_escape "$P_204_HW")"
 	printf '    "ali_223_6_6_6_443": "%s",\n' "$(mh_json_escape "$P_ALI_6")"
 	printf '    "ali_223_5_5_5_443": "%s",\n' "$(mh_json_escape "$P_ALI_5")"
 	printf '    "dnspod_1_12_12_12_443": "%s",\n' "$(mh_json_escape "$P_DNSPOD")"
-	printf '    "tencent_120_53_53_53_443": "%s"\n' "$(mh_json_escape "$P_TX")"
+	printf '    "tencent_120_53_53_53_443": "%s",\n' "$(mh_json_escape "$P_TX")"
+	printf '    "baidu_180_76_76_76_443": "%s",\n' "$(mh_json_escape "$P_BAIDU")"
+	printf '    "q360_101_226_4_6_443": "%s",\n' "$(mh_json_escape "$P_360")"
+	printf '    "dns114_114_114_114_114_443": "%s",\n' "$(mh_json_escape "$P_114")"
+	printf '    "cernet_202_112_14_151_443": "%s"\n' "$(mh_json_escape "$P_CERNET")"
 	printf '  },\n'
 	printf '  "summary_24h": {\n'
 	printf '    "offline": %d,\n' "$M_OFFLINE"
@@ -200,25 +227,30 @@ cat <<EOF
 生成时间: $NOW_STR
 系统时钟: $CLOCK_OK
 
-[1. 物理链路与 IP]
+[1. 物理链路与双栈 IP]
 - 出口网卡: $NIC (Carrier=$CARRIER, 速率=${SPEED}Mb/s, 双工=$DUPLEX)
+- 链路告警: ${LINK_WARN:-无异常}
 - 网卡 MTU: 当前=${CUR_MTU}, 实测路径 MTU=${PATH_MTU}
 - 网卡误码: RX_ERR=$RX_ERR, TX_ERR=$TX_ERR, RX_DROP=$RX_DROP
-- 当前 IPv4: ${IPV4:-未获取}
-- 默认网关: ${GW:-未获取} (4 包丢包率=$GW_LOSS, 平均延迟=$GW_AVG)
+- 当前 IPv4: ${IPV4:-未获取} | 默认网关: ${GW:-未获取} (4 包丢包=$GW_LOSS, 平均=$GW_AVG)
+- 当前 IPv6: ${V6_ADDR} | 网关: ${V6_GW} | 连通性: ${V6_REACH}
 
 [2. 认证状态]
 - 状态: $MH_STATE (账号: ${MH_USER_MASKED:-无})
 - 当前在线时长: ${MH_UPTIME}s | 累计重连: $MH_REAUTH | 切号: $MH_SWITCH | 软重置: $MH_RESET
 - 最近服务器提示: ${MH_MSG:-无}
 
-[3. 出口直连探测（绕过代理）]
-- 小米 204 (Captive Portal): $P_204_MIUI
-- 华为 204 (Captive Portal): $P_204_HW
-- 阿里 DoH 223.6.6.6:443:    $P_ALI_6
-- 阿里 DoH 223.5.5.5:443:    $P_ALI_5
-- 腾讯 DoH 1.12.12.12:443:   $P_DNSPOD
-- 腾讯 DoH 120.53.53.53:443: $P_TX
+[3. 出口直连与国内 DoH/公共节点封锁矩阵（绕过代理）]
+- 小米 204 (Captive Portal):  $P_204_MIUI
+- 华为 204 (Captive Portal):  $P_204_HW
+- 阿里 DoH 223.6.6.6:443:     $P_ALI_6
+- 阿里 DoH 223.5.5.5:443:     $P_ALI_5
+- 腾讯 DoH 1.12.12.12:443:    $P_DNSPOD
+- 腾讯 DoH 120.53.53.53:443:  $P_TX
+- 百度 DNS 180.76.76.76:443:  $P_BAIDU
+- 360  DoH 101.226.4.6:443:   $P_360
+- 114  DNS 114.114.114.114:   $P_114
+- 教育网   202.112.14.151:    $P_CERNET
 
 [4. 近 24 小时质量统计（内存记录）]
 - 静默掉线次数: $M_OFFLINE | 被顶号/踢下线: $M_KICKED | 认证失败: $M_FAIL

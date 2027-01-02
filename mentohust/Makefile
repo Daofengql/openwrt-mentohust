@@ -19,6 +19,8 @@ SRCS := \
 	src/net_ops.c \
 	src/probe.c \
 	src/mtu_probe.c \
+	src/qos_monitor.c \
+	src/link_health.c \
 	src/account_pool.c \
 	src/policy.c \
 	src/telemetry.c
